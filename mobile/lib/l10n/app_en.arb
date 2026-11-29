@@ -1,0 +1,959 @@
+{
+  "@@locale": "en",
+  "appName": "DRAIN-X",
+  "@appName": {
+    "description": "Application brand name"
+  },
+  "welcome": "Welcome",
+  "@welcome": {
+    "description": "Generic welcome heading"
+  },
+  "cancel": "Cancel",
+  "@cancel": {
+    "description": "Cancel action button label"
+  },
+  "save": "Save",
+  "@save": {
+    "description": "Save action button label"
+  },
+  "retry": "Retry",
+  "@retry": {
+    "description": "Retry action button label"
+  },
+  "loading": "Loading...",
+  "@loading": {
+    "description": "Generic loading indicator message"
+  },
+  "error": "Error",
+  "@error": {
+    "description": "Generic error title or label"
+  },
+  "success": "Success",
+  "@success": {
+    "description": "Generic success title or label"
+  },
+  "settings": "Settings",
+  "@settings": {
+    "description": "Settings label"
+  },
+  "language": "Language",
+  "@language": {
+    "description": "Language selection label"
+  },
+  "languageEnglish": "English",
+  "@languageEnglish": {
+    "description": "Display name for English"
+  },
+  "languageKonkani": "कोंकणी",
+  "@languageKonkani": {
+    "description": "Display name for Konkani in Devanagari script"
+  },
+  "languageHindi": "हिन्दी",
+  "@languageHindi": {
+    "description": "Display name for Hindi"
+  },
+  "languageMarathi": "मराठी",
+  "@languageMarathi": {
+    "description": "Display name for Marathi"
+  },
+  "statusReported": "Reported",
+  "statusVerified": "Verified",
+  "statusAssigned": "Assigned",
+  "statusInvestigating": "Investigating",
+  "statusResolved": "Resolved",
+  "statusRejected": "Rejected",
+  "severityCritical": "Critical",
+  "severityHigh": "High",
+  "severityMedium": "Medium",
+  "severityLow": "Low",
+  "categoryDrainBlockage": "Drain Blockage",
+  "categoryFlooding": "Urban Flooding",
+  "categoryWaterContamination": "Water Contamination",
+  "categoryInfrastructureDamage": "Infrastructure Damage",
+  "categoryOther": "Other",
+  "syncStatusPending": "Pending Sync",
+  "syncStatusInProgress": "Syncing",
+  "syncStatusSynced": "Synced",
+  "syncStatusConflict": "Conflict",
+  "syncStatusAuthRequired": "Sign-in Required",
+  "syncStatusFailed": "Failed",
+  "alertSeverityCritical": "CRITICAL",
+  "alertSeverityHigh": "HIGH",
+  "alertSeverityWarning": "WARNING",
+  "alertSeverityInfo": "INFO",
+  "alertStatusActive": "ACTIVE",
+  "alertStatusResolved": "RESOLVED",
+  "alertUnknownSection": "UNKNOWN SECTION",
+  "alertSystemTitle": "SYSTEM ALERT",
+  "alertIssuedAt": "Issued {time}",
+  "@alertIssuedAt": {
+    "placeholders": {
+      "time": { "type": "String" }
+    }
+  },
+  "alertIssuedAndResolvedAt": "Issued {issuedTime} • Resolved {resolvedTime}",
+  "@alertIssuedAndResolvedAt": {
+    "placeholders": {
+      "issuedTime": { "type": "String" },
+      "resolvedTime": { "type": "String" }
+    }
+  },
+  "alertResolving": "Resolving...",
+  "alertResolve": "Resolve",
+  "sourceDemoSeed": "DEMO SEED",
+  "sourceSensor": "SENSOR",
+  "sourceCitizen": "CITIZEN",
+  "locationUnavailable": "Location unavailable",
+  "locationDemoSuffix": "{coords} (Simulated)",
+  "@locationDemoSuffix": {
+    "placeholders": {
+      "coords": { "type": "String" }
+    }
+  },
+  "syncQueueTitle": "Offline Sync Queue",
+  "syncQueueIncidentTitle": "Pending Sync ({incidentId})",
+  "@syncQueueIncidentTitle": {
+    "placeholders": {
+      "incidentId": { "type": "String" }
+    }
+  },
+  "syncNow": "Sync Now",
+  "syncing": "Syncing",
+  "syncOnline": "Online",
+  "syncOffline": "Offline",
+  "syncNever": "Never",
+  "syncSummaryLine": "{network} • Last Synced: {lastSync} • Pending: {ops} ops, {photos} photos",
+  "@syncSummaryLine": {
+    "placeholders": {
+      "network": { "type": "String" },
+      "lastSync": { "type": "String" },
+      "ops": { "type": "int" },
+      "photos": { "type": "int" }
+    }
+  },
+  "syncQueueEmpty": "All queued worker updates and evidence photos are synced.",
+  "syncOpStatusUpdate": "Status Update",
+  "syncOpEvidenceUpload": "Evidence Upload",
+  "syncFilesAwaiting": "Files awaiting upload: {files}",
+  "@syncFilesAwaiting": {
+    "placeholders": {
+      "files": { "type": "String" }
+    }
+  },
+  "syncRetryAfterSignIn": "Retry After Sign In",
+  "mapLoading": "Loading map…",
+  "mapTilesUnavailable": "Map tiles unavailable",
+  "mapAttribution": "© OpenStreetMap",
+  "validatorDescriptionRequired": "Description is required",
+  "validatorDescriptionMinLength": "Description must be at least 3 characters long",
+  "validatorDescriptionMaxLength": "Description cannot exceed 1000 characters",
+  "validatorLatitudeRequired": "Latitude is required",
+  "validatorLongitudeRequired": "Longitude is required",
+  "validatorInvalidNumber": "Must be a valid number",
+  "validatorLatitudeRange": "Latitude must be between -90 and 90",
+  "validatorLongitudeRange": "Longitude must be between -180 and 180",
+  "validatorFullNameRequired": "Enter your full name",
+  "validatorFullNameMinLength": "Full name must be at least 2 characters",
+  "validatorEmailRequired": "Enter your email address",
+  "validatorEmailInvalid": "Enter a valid email address",
+  "validatorPasswordRequired": "Enter your password",
+  "validatorPasswordMinLength": "Password must be at least 8 characters",
+  "validatorConfirmPasswordRequired": "Confirm your password",
+  "validatorPasswordsDoNotMatch": "Passwords do not match",
+  "locationGpsDisabled": "Device location services (GPS) are currently disabled. Please enable location services in device settings.",
+  "locationPermissionDenied": "Location permission was denied. You may enter coordinates manually or retry.",
+  "locationPermissionDeniedForever": "Location permission is permanently denied in system settings. Please enable permission in App Settings or enter coordinates manually.",
+  "locationTimeout": "GPS acquisition timed out waiting for satellite fix. Please retry or enter coordinates manually.",
+  "locationFailed": "Location acquisition failed: {details}",
+  "@locationFailed": {
+    "placeholders": {
+      "details": { "type": "String" }
+    }
+  },
+  "welcomeSubtitle": "Integrated Urban Flood Intelligence",
+  "welcomeDescription": "Citizen early-warning reporting & municipal field operations platform for coastal urban drainage management.",
+  "welcomeSettingsTooltip": "Configure Backend API URL",
+  "welcomeApiDialogTitle": "DRAIN-X API Configuration",
+  "welcomeApiDialogHint": "Set FastAPI backend address reachable from this device:",
+  "welcomeApiBaseUrlLabel": "Base URL",
+  "welcomeApiPresetsLabel": "Presets:",
+  "welcomeApiUrlSet": "API Base URL set to: {url}",
+  "@welcomeApiUrlSet": {
+    "placeholders": {
+      "url": { "type": "String" }
+    }
+  },
+  "welcomeActiveSession": "Active: {name}",
+  "@welcomeActiveSession": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "welcomeResume": "RESUME",
+  "welcomeLogoutTooltip": "Logout",
+  "welcomeSignInAccount": "Sign in with DRAIN-X account",
+  "welcomeApiTarget": "API Target: {url}",
+  "@welcomeApiTarget": {
+    "placeholders": {
+      "url": { "type": "String" }
+    }
+  },
+  "portalCitizenTitle": "CITIZEN PORTAL",
+  "portalCitizenDesc": "Report drainage blockage, waterlogging & track municipal resolution.",
+  "portalMunicipalTitle": "MUNICIPAL OPERATIONS",
+  "portalMunicipalDesc": "Field crew triage, work-order dispatch & incident lifecycle management.",
+  "portalWorkerTitle": "FIELD WORKER PORTAL",
+  "portalWorkerDesc": "Drainage maintenance crew, task triage, observation logs & site evidence.",
+  "roleCitizen": "Citizen Reporter",
+  "roleMunicipality": "Municipal Officer",
+  "roleFieldWorker": "Field Worker",
+  "roleGuest": "Unauthenticated / Guest",
+  "rolePrivileged": "Privileged Role",
+  "signInAppBarTitle": "DRAIN-X Account Sign In",
+  "signInHeading": "Sign in to DRAIN-X",
+  "signInSubheading": "Use your registered account. Your access level is assigned securely by the server.",
+  "emailLabel": "Email address",
+  "passwordLabel": "Password",
+  "showPassword": "Show password",
+  "hidePassword": "Hide password",
+  "forgotPasswordLink": "Forgot password?",
+  "signingIn": "Signing in…",
+  "signInButton": "Sign in",
+  "openingGoogle": "Opening Google…",
+  "continueWithGoogle": "Continue with Google",
+  "createCitizenAccount": "Create Citizen Account",
+  "demoAccessNote": "Demo access is still available from the Citizen, Municipality and Worker portals.",
+  "signInFailedGeneric": "Unable to sign in. Please try again.",
+  "googleSignInBrowserPrompt": "Complete Google sign-in in your browser to return to DRAIN-X.",
+  "googleSignInCancelled": "Google sign-in was cancelled.",
+  "googleSignInFailedGeneric": "Unable to start Google sign-in. Please try again.",
+  "registerAppBarTitle": "Citizen Registration",
+  "registerHeading": "Create Citizen Account",
+  "registerSubheading": "Register to report drainage issues and track real-time flood alerts.",
+  "fullNameLabel": "Full name",
+  "passwordHelperMin8": "Minimum 8 characters",
+  "confirmPasswordLabel": "Confirm password",
+  "showConfirmPassword": "Show confirm password",
+  "hideConfirmPassword": "Hide confirm password",
+  "creatingAccount": "Creating account…",
+  "alreadyHaveAccountSignIn": "Already have an account? Sign in",
+  "registerFailedGeneric": "Unable to create account. Please try again.",
+  "verifyEmailHeading": "Verify your email address",
+  "verifyEmailSentTo": "A verification link has been requested for:",
+  "verifyEmailInstructions": "Open the verification link on this device to activate your citizen account, then sign in.",
+  "resendVerificationSuccess": "Verification email resend request accepted. Please check your inbox and spam folder.",
+  "resendVerificationFailedGeneric": "Unable to process resend request right now. Please try again.",
+  "requestingResend": "Requesting resend…",
+  "resendAvailableIn": "Resend available in {seconds}s",
+  "@resendAvailableIn": {
+    "placeholders": {
+      "seconds": { "type": "int" }
+    }
+  },
+  "resendVerificationButton": "Resend verification email",
+  "backToSignIn": "Back to Sign In",
+  "resetPasswordAppBarTitle": "Reset Password",
+  "resetPasswordHeading": "Forgot your password?",
+  "resetPasswordSubheading": "Enter your email address to request a password reset link.",
+  "resetPasswordSubmittedNotice": "If an account exists for that email address, a password reset link has been requested. Please check your inbox.",
+  "sendingRequest": "Sending request…",
+  "sendResetLink": "Send Reset Link",
+  "resetPasswordFailedGeneric": "Unable to process password reset right now. Please try again.",
+  "accessDeniedTitle": "Access Denied",
+  "roleAuthRequiredHeading": "Role-Based Authorization Required",
+  "yourActiveRoleLabel": "Your Active Role:",
+  "requiredRoleLabel": "Required Role:",
+  "antiPrivilegeEscalationNotice": "Anti-Privilege Escalation Notice:\nClient-side role spoofing and unauthorized parameter manipulation are rejected by backend security policies.",
+  "returnToWelcomePortal": "RETURN TO WELCOME PORTAL",
+  "citizenDemoAppBarTitle": "Citizen Demo Login",
+  "citizenDemoHeading": "Citizen Reporting Identity",
+  "citizenDemoSubheading": "Select a demo persona for competition testing",
+  "citizenDemoNotice": "COMPETITION MVP NOTICE: Real user registration is deferred to production rollout. In demo mode, reports submitted are stored in memory and broadcasted live to the GIS map and Municipal Operations.",
+  "predefinedDemoIdentities": "PREDEFINED DEMONSTRATION IDENTITIES",
+  "customReporterName": "Custom Reporter Name",
+  "yourNameOrHandleLabel": "Your Name or Resident Handle",
+  "yourNameOrHandleHint": "e.g. Maria Fernandes",
+  "enterCitizenPortal": "ENTER CITIZEN PORTAL",
+  "citizenAnonymous": "Citizen Anonymous",
+  "municipalDemoAppBarTitle": "Municipal Demo Login",
+  "municipalDemoHeading": "Municipal Field Console",
+  "municipalDemoSubheading": "City Drainage Works & Dispatch Operations",
+  "municipalDemoNotice": "DEMO MODE: Password authentication is disabled for evaluation. Selecting an officer role grants triage and ticket lifecycle transition authorization.",
+  "municipalIdentityHeading": "FIELD OPERATOR / SUPERVISOR IDENTITY",
+  "enterMunicipalOperations": "ENTER MUNICIPAL OPERATIONS",
+  "workerDemoAppBarTitle": "Field Worker Demo Login",
+  "workerDemoHeading": "Field Maintenance Crew Console",
+  "workerDemoSubheading": "On-ground Drainage Triage & Evidence Dispatch",
+  "workerDemoNotice": "DEMO MODE: Password authentication is disabled for evaluation. Selecting a field crew identity associates investigation logs, status transitions, and photo evidence with that unit.",
+  "workerIdentityHeading": "FIELD CREW / TECHNICIAN IDENTITY",
+  "enterWorkerConsole": "ENTER WORKER CONSOLE",
+  "categoryDrainOverflow": "Drain Overflow",
+  "categoryWaterlogging": "Street Waterlogging",
+  "categoryManholeDamage": "Manhole Lid Damage",
+  "categoryOtherDrainage": "Other Drainage Issue",
+  "categoryDescDrainBlockage": "Culvert, grate, or pipe blocked with debris or silt",
+  "categoryDescFlooding": "Severe standing water over roadways or properties",
+  "categoryDescWaterlogging": "Localized ponding water with sluggish runoff",
+  "categoryDescDrainOverflow": "Stormwater surcharging and overflowing ditch banks",
+  "categoryDescManholeDamage": "Broken, displaced, or missing manhole cover hazard",
+  "categoryDescInfrastructureDamage": "Collapsed channel wall, broken culvert, or eroded bank",
+  "categoryDescOther": "Miscellaneous stormwater or urban drainage defect",
+  "severitySubtitleLow": "Minor pooling, no immediate vehicle or pedestrian obstruction",
+  "severitySubtitleMedium": "Sluggish drainage, curb-level water or visible grate block",
+  "severitySubtitleHigh": "Significant water depth, traffic impediment or lane closure",
+  "severitySubtitleCritical": "Submerged roadways, missing manhole or structural hazard",
+  "citizenPortalTitle": "DRAIN-X Citizen Portal",
+  "citizenAlertsTooltip": "Flood Alerts & Advisories",
+  "citizenRefreshReportsTooltip": "Refresh Reports",
+  "citizenReportHazardFab": "Report Hazard",
+  "citizenWelcomeUser": "Welcome, {name}",
+  "@citizenWelcomeUser": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "citizenDefaultRoleLabel": "Citizen",
+  "citizenBasinSubtitle": "Panaji Municipal Basin • Citizen Flood Sentinel",
+  "citizenLiveSentinelBadge": "LIVE SENTINEL",
+  "citizenKpiActiveHazards": "ACTIVE HAZARDS",
+  "citizenKpiCrewAssigned": "CREW ASSIGNED",
+  "citizenKpiResolved": "RESOLVED",
+  "citizenSyncWarningCached": "Sync warning: {error}. Showing cached data.",
+  "@citizenSyncWarningCached": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "citizenSearchHint": "Search by ID (INC-XXXX) or description...",
+  "citizenFilterAllReports": "All Reports",
+  "citizenFilterAllReportsCount": "All Reports ({count})",
+  "@citizenFilterAllReportsCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "citizenFilterActiveHazards": "Active Hazards",
+  "citizenFilterActiveHazardsCount": "Active Hazards ({count})",
+  "@citizenFilterActiveHazardsCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "citizenFilterResolved": "Resolved",
+  "citizenFilterResolvedCount": "Resolved ({count})",
+  "@citizenFilterResolvedCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "citizenFilterMySubmissions": "My Submissions",
+  "citizenFeedHeader": "INCIDENT LOG & FEED",
+  "citizenFeedShownCount": "{count} shown",
+  "@citizenFeedShownCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "citizenRetryConnection": "Retry Connection",
+  "citizenEmptySearchTitle": "No Matching Reports",
+  "citizenEmptySearchDesc": "No drainage hazard reports match \"{query}\". Check your incident reference ID or search term.",
+  "@citizenEmptySearchDesc": {
+    "placeholders": {
+      "query": { "type": "String" }
+    }
+  },
+  "citizenEmptyAnonTitle": "Anonymous Reports Are Unlinked",
+  "citizenEmptyAnonDesc": "To protect civic privacy, anonymous incident reports are not attached to a personal account. If you submitted an anonymous report, please search for its tracking reference (e.g. INC-XXXXXXXX) in the search bar above.",
+  "citizenEmptyMineTitle": "No Submissions Found",
+  "citizenEmptyMineDesc": "You have not submitted any incidents under the name \"{name}\". You can report a new drainage hazard using the button below.",
+  "@citizenEmptyMineDesc": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "citizenEmptyActiveTitle": "No Active Hazards",
+  "citizenEmptyActiveDesc": "There are currently no active drainage blockage or flood hazard incidents reported in the basin.",
+  "citizenEmptyResolvedTitle": "No Resolved Incidents",
+  "citizenEmptyResolvedDesc": "No incidents have been marked as resolved yet in this reporting cycle.",
+  "citizenEmptyAllTitle": "No Incidents in System",
+  "citizenEmptyAllDesc": "All municipal drainage conduits and culverts are operating within normal capacity.",
+  "citizenLogoutTitle": "Confirm Citizen Logout",
+  "citizenLogoutContent": "Are you sure you want to end your active reporting session?",
+  "citizenLogoutButton": "Logout",
+  "citizenAlertsTitle": "Flood Alerts & Advisories",
+  "citizenAlertsRefreshTooltip": "Refresh Alerts",
+  "citizenAlertsActiveChip": "Active Alerts",
+  "citizenAlertsAllChip": "All Alerts",
+  "citizenAlertsLoadErrorTitle": "Unable to Load Alerts",
+  "citizenAlertsEmptyActiveTitle": "No Active Alerts",
+  "citizenAlertsEmptyActiveDesc": "There are currently no active drainage or flood advisories.",
+  "citizenAlertsEmptyAllTitle": "No Alerts Recorded",
+  "citizenAlertsEmptyAllDesc": "No system alerts have been issued yet.",
+  "citizenReportTitle": "Report Drainage Hazard",
+  "citizenReportSectionCategory": "1. SELECT HAZARD CATEGORY *",
+  "citizenReportSectionSeverity": "2. PERCEIVED SEVERITY *",
+  "citizenReportSectionLocation": "3. INCIDENT LOCATION *",
+  "citizenReportSectionObservations": "4. HAZARD OBSERVATIONS *",
+  "citizenReportSectionPhotos": "5. PHOTO EVIDENCE",
+  "citizenReportLocationUnset": "No location set (Tap map, acquire GPS, or choose a preset)",
+  "citizenReportMapPinSelected": "Map Pin Selected ({lat}°, {lng}°)",
+  "@citizenReportMapPinSelected": {
+    "placeholders": {
+      "lat": { "type": "String" },
+      "lng": { "type": "String" }
+    }
+  },
+  "citizenReportAcquiringGps": "Acquiring GPS fix from device sensors...",
+  "citizenReportGpsFixed": "Device GPS Fixed",
+  "citizenReportGpsFixedAccuracy": "Device GPS Fixed (Accuracy: ±{meters}m)",
+  "@citizenReportGpsFixedAccuracy": {
+    "placeholders": {
+      "meters": { "type": "String" }
+    }
+  },
+  "citizenReportGpsFailed": "GPS Acquisition Failed",
+  "citizenReportEnableAction": "Enable",
+  "citizenReportAcquireGps": "Acquire GPS",
+  "citizenReportMapTapHint": "Tap anywhere on the map to pin the exact incident location.",
+  "citizenReportLatitudeLabel": "Latitude (°N)",
+  "citizenReportLongitudeLabel": "Longitude (°E)",
+  "citizenReportLandmarkLabel": "Optional Landmark / Cross Street",
+  "citizenReportLandmarkHint": "Landmark reference (e.g. Near St. Inez Bridge, opposite bank)",
+  "citizenReportPresetsTitle": "Reference Location Presets (Panaji Basin Hotspots):",
+  "citizenReportPresetsDisclaimer": "Selecting a preset enters reference hotspot coordinates (not a live GPS reading).",
+  "citizenReportPresetSelected": "Reference Preset: {name} (Manual Selection)",
+  "@citizenReportPresetSelected": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "citizenReportDescriptionHint": "Describe the blockage, debris, estimated flood depth (e.g. 20cm), culvert status, or any imminent risk to homes or vehicles...",
+  "citizenReportPhotoLimitBadge": "{count}/3 photos (Max 5MB ea)",
+  "@citizenReportPhotoLimitBadge": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "citizenReportMaxPhotosError": "Maximum 3 photographic evidence files per incident permitted.",
+  "citizenReportPhotoTooLarge": "Selected image exceeds 5 MB limit ({mb} MB). Please choose a smaller photo.",
+  "@citizenReportPhotoTooLarge": {
+    "placeholders": {
+      "mb": { "type": "String" }
+    }
+  },
+  "citizenReportPhotoAttached": "Photo attached: {filename} ({kb} KB)",
+  "@citizenReportPhotoAttached": {
+    "placeholders": {
+      "filename": { "type": "String" },
+      "kb": { "type": "String" }
+    }
+  },
+  "citizenReportMediaAccessFailed": "Failed to access device camera/gallery: {error}",
+  "@citizenReportMediaAccessFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "citizenReportCaptureCamera": "Capture Camera",
+  "citizenReportDeviceGallery": "Device Gallery",
+  "citizenReportPhotoKbMeta": "{kb} KB • {format}",
+  "@citizenReportPhotoKbMeta": {
+    "placeholders": {
+      "kb": { "type": "String" },
+      "format": { "type": "String" }
+    }
+  },
+  "citizenReportSubmitButton": "SUBMIT DRAINAGE REPORT",
+  "citizenReportSubmitting": "Submitting report...",
+  "citizenReportRegisteringStatus": "Registering hazard report with DRAIN-X...",
+  "citizenReportUploadingPhotosStatus": "Uploading {count} photographic evidence file(s)...",
+  "@citizenReportUploadingPhotosStatus": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "citizenReportRetryingPhotosStatus": "Retrying upload of {count} photo(s)...",
+  "@citizenReportRetryingPhotosStatus": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "citizenReportSubmissionFailedTitle": "Submission Failed",
+  "commonOk": "OK",
+  "citizenReportPhotoWarningTitle": "Report Registered with Photo Warning",
+  "citizenReportPhotoWarningBody": "Your incident was successfully recorded as tracking ID {incidentId}, but uploading attached photos failed:",
+  "@citizenReportPhotoWarningBody": {
+    "placeholders": {
+      "incidentId": { "type": "String" }
+    }
+  },
+  "citizenReportPhotoWarningReassurance": "You do NOT need to submit the report again. The municipal triage team can already view your report.",
+  "citizenReportReturnDashboard": "Return to Dashboard",
+  "citizenReportRetryPhotoUpload": "Retry Photo Upload",
+  "citizenReportSuccessTitle": "Incident Reported Successfully",
+  "citizenReportSuccessBody": "Your drainage hazard report has been recorded and queued for municipal triage and field response crew dispatch.",
+  "citizenReportTrackingRefLabel": "Tracking Reference:",
+  "citizenReportCopyTrackingTooltip": "Copy Tracking ID",
+  "citizenReportTrackingCopied": "Tracking ID {incidentId} copied to clipboard.",
+  "@citizenReportTrackingCopied": {
+    "placeholders": {
+      "incidentId": { "type": "String" }
+    }
+  },
+  "citizenReportSummaryCategory": "Category: {category}",
+  "@citizenReportSummaryCategory": {
+    "placeholders": {
+      "category": { "type": "String" }
+    }
+  },
+  "citizenReportSummarySeverity": "Severity: {severity}",
+  "@citizenReportSummarySeverity": {
+    "placeholders": {
+      "severity": { "type": "String" }
+    }
+  },
+  "citizenReportSummaryCoords": "Coordinates: {lat}° N, {lng}° E",
+  "@citizenReportSummaryCoords": {
+    "placeholders": {
+      "lat": { "type": "String" },
+      "lng": { "type": "String" }
+    }
+  },
+  "citizenReportSummaryEvidence": "Evidence: {count} photo(s) attached",
+  "@citizenReportSummaryEvidence": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "citizenReportAnonNotice": "Notice: Anonymous reports are not linked to a user account. Please retain your Tracking Reference to monitor resolution progress in the Citizen Portal. Unlinked reports will not automatically persist across device sessions.",
+  "citizenReportDashboardButton": "Dashboard",
+  "citizenReportViewTicketButton": "View Ticket",
+  "citizenReportDiscardTitle": "Discard Unfinished Report?",
+  "citizenReportDiscardContent": "You have unsaved report observations. Are you sure you want to abandon this report?",
+  "citizenReportContinueEditing": "Continue Editing",
+  "citizenReportDiscardButton": "Discard",
+  "citizenDetailTicketTitle": "Ticket: {id}",
+  "@citizenDetailTicketTitle": {
+    "placeholders": {
+      "id": { "type": "String" }
+    }
+  },
+  "citizenDetailFallbackTitle": "Incident Details",
+  "citizenDetailRefreshTooltip": "Refresh Status",
+  "citizenDetailNotFound": "Incident not found",
+  "citizenDetailCoordsCopied": "Coordinates \"{coords}\" copied to clipboard.",
+  "@citizenDetailCoordsCopied": {
+    "placeholders": {
+      "coords": { "type": "String" }
+    }
+  },
+  "citizenDetailPhotoDialogTitle": "Evidence Photo #{number}",
+  "@citizenDetailPhotoDialogTitle": {
+    "placeholders": {
+      "number": { "type": "int" }
+    }
+  },
+  "citizenDetailPhotoSource": "Source: {path}",
+  "@citizenDetailPhotoSource": {
+    "placeholders": {
+      "path": { "type": "String" }
+    }
+  },
+  "citizenDetailRejectedTitle": "STATUS: REJECTED BY SUPERVISOR",
+  "citizenDetailRejectedDesc": "This report was reviewed by municipal triage and determined to be out of scope or invalid.",
+  "citizenDetailLifecycleTitle": "MUNICIPAL WORKFLOW LIFECYCLE",
+  "citizenDetailStageLabel": "Stage: {stage}",
+  "@citizenDetailStageLabel": {
+    "placeholders": {
+      "stage": { "type": "String" }
+    }
+  },
+  "citizenDetailReportedByAt": "Reported by {reporter} • {timestamp}",
+  "@citizenDetailReportedByAt": {
+    "placeholders": {
+      "reporter": { "type": "String" },
+      "timestamp": { "type": "String" }
+    }
+  },
+  "citizenDetailObservationsTitle": "CITIZEN OBSERVATIONS",
+  "citizenDetailCopyCoords": "Copy Coords",
+  "citizenDetailEvidenceTitle": "PHOTOGRAPHIC EVIDENCE",
+  "citizenDetailImageCount": "{count} image(s)",
+  "@citizenDetailImageCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "citizenDetailNoPhotos": "No photographic evidence attached to this report.",
+  "citizenDetailMunicipalResponseTitle": "MUNICIPAL FIELD RESPONSE",
+  "citizenDetailAssignedCrewLabel": "Assigned Response Crew:",
+  "citizenDetailAwaitingCrew": "Awaiting municipal crew assignment",
+  "citizenDetailDispatchNotesLabel": "Municipal Dispatch Notes:",
+  "citizenDetailNoNotes": "No municipal notes logged yet.",
+  "municipalOperationsTitle": "Municipal Operations",
+  "municipalGisMapTooltip": "GIS Operations Map",
+  "municipalDuplicateQueueTooltip": "Duplicate Review Queue",
+  "municipalManageAlertsTooltip": "Manage System Alerts",
+  "municipalRefreshQueueTooltip": "Refresh Queue",
+  "municipalPanajiBasinBadge": "PANAJI BASIN",
+  "municipalKpiTotalTickets": "Total Tickets",
+  "municipalKpiActiveOpen": "Active Open",
+  "municipalKpiCriticalHigh": "Critical/High",
+  "municipalKpiCrewsDispatched": "Crews Dispatched",
+  "municipalKpiResolved": "Resolved",
+  "municipalGenuineCount": "Genuine: {count}",
+  "@municipalGenuineCount": { "placeholders": { "count": { "type": "int" } } },
+  "municipalDemoSeedsCount": "Demo Seeds: {count}",
+  "@municipalDemoSeedsCount": { "placeholders": { "count": { "type": "int" } } },
+  "municipalSearchHint": "Search ticket ID, description, crew...",
+  "municipalFilterAll": "ALL",
+  "municipalFilterAllSeverities": "ALL SEVERITIES",
+  "municipalFilterAllSources": "ALL SOURCES",
+  "municipalFilterDemoSeeds": "DEMO SEEDS",
+  "municipalQueueHeader": "FIELD INCIDENT QUEUE",
+  "municipalSessionExpiredTitle": "Session Expired (HTTP 401)",
+  "municipalSessionExpiredBody": "Your authentication token has expired. Please re-authenticate.",
+  "municipalReturnToLogin": "Return to Login",
+  "municipalAccessRestrictedTitle": "Municipal Access Restricted (HTTP 403)",
+  "municipalAccessRestrictedBody": "This operations queue requires municipal officer or administrator credentials. Citizen and field worker roles are denied through server-side validation.",
+  "municipalNoMatchingTickets": "No Matching Tickets",
+  "municipalNoMatchingTicketsDesc": "No municipal incidents found matching the specified filters.",
+  "municipalAlertsTitle": "Municipal Alerts Management",
+  "municipalCreateAlert": "Create Alert",
+  "municipalAlertsDemoBanner": "Demo Mode is read-only. Creating or resolving alerts requires an authenticated municipal account.",
+  "municipalAlertsDemoSnack": "Live alert creation and resolution require an authenticated DRAIN-X municipal account. Demo Mode is read-only.",
+  "municipalAlertIssuedSnack": "Alert {type} issued for {section}.",
+  "@municipalAlertIssuedSnack": { "placeholders": { "type": { "type": "String" }, "section": { "type": "String" } } },
+  "municipalResolveAlertTitle": "Resolve Alert",
+  "municipalResolveAlertConfirm": "Mark {type} ({section}) as resolved?",
+  "@municipalResolveAlertConfirm": { "placeholders": { "type": { "type": "String" }, "section": { "type": "String" } } },
+  "municipalAlertResolvedSnack": "Alert {type} resolved.",
+  "@municipalAlertResolvedSnack": { "placeholders": { "type": { "type": "String" } } },
+  "municipalPermissionDenied": "Permission denied: municipal or admin authorization required.",
+  "municipalResolveAlertFailed": "Failed to resolve alert: {error}",
+  "@municipalResolveAlertFailed": { "placeholders": { "error": { "type": "String" } } },
+  "municipalAlertsSummary": "Shown: {total} • Active: {active} • High/Critical: {highCritical}",
+  "@municipalAlertsSummary": { "placeholders": { "total": { "type": "int" }, "active": { "type": "int" }, "highCritical": { "type": "int" } } },
+  "municipalAlertsEmptyActiveDesc": "All system alerts are currently resolved.",
+  "municipalAlertsEmptyAllDesc": "Use Create Alert to issue a new system advisory.",
+  "municipalIssueAlertTitle": "Issue System Alert",
+  "municipalSectionIdLabel": "Section ID *",
+  "municipalSectionIdHint": "e.g. SEC_INFLOW",
+  "municipalSectionIdRequired": "Section ID is required.",
+  "municipalAlertTypeLabel": "Alert Type *",
+  "municipalAlertTypeHint": "e.g. HIGH_SURGE",
+  "municipalAlertTypeLength": "Alert type must be 2 to 64 characters.",
+  "municipalSeverityRequiredLabel": "Severity *",
+  "municipalAlertMessageLabel": "Message *",
+  "municipalAlertMessageHint": "Describe the drainage condition or advisory",
+  "municipalAlertMessageRequired": "Alert message is required.",
+  "municipalContextDataLabel": "Context Data JSON (optional)",
+  "municipalContextDataObjectError": "Context data must be a JSON object.",
+  "municipalContextDataInvalidJson": "Enter a valid JSON object.",
+  "municipalCreatingAlert": "Creating...",
+  "dupQueueTitle": "Duplicate Review Queue",
+  "dupQueueCountsSummary": "Suspected: {suspected} • Confirmed: {confirmed} • Dismissed: {dismissed}",
+  "@dupQueueCountsSummary": { "placeholders": { "suspected": { "type": "int" }, "confirmed": { "type": "int" }, "dismissed": { "type": "int" } } },
+  "dupStatusSuspected": "SUSPECTED",
+  "dupStatusConfirmed": "CONFIRMED",
+  "dupStatusDismissed": "DISMISSED",
+  "dupPrevious": "Previous",
+  "dupNext": "Next",
+  "dupPageRange": "{start}–{end} of {total}",
+  "@dupPageRange": { "placeholders": { "start": { "type": "int" }, "end": { "type": "int" }, "total": { "type": "int" } } },
+  "dupPageEmpty": "0 of {total}",
+  "@dupPageEmpty": { "placeholders": { "total": { "type": "int" } } },
+  "dupLoadErrorTitle": "Unable to Load Duplicate Queue",
+  "dupEmptyTitle": "No Duplicate Candidates",
+  "dupEmptySuspectedDesc": "There are no suspected duplicate pairs awaiting review.",
+  "dupEmptyFilteredDesc": "No duplicate links match the {status} filter.",
+  "@dupEmptyFilteredDesc": { "placeholders": { "status": { "type": "String" } } },
+  "dupDistanceTimeApart": "{meters}m • {time} apart",
+  "@dupDistanceTimeApart": { "placeholders": { "meters": { "type": "String" }, "time": { "type": "String" } } },
+  "dupSummaryPhotos": "{time} • {count} photo(s)",
+  "@dupSummaryPhotos": { "placeholders": { "time": { "type": "String" }, "count": { "type": "int" } } },
+  "dupReviewTitle": "Review {linkId}",
+  "@dupReviewTitle": { "placeholders": { "linkId": { "type": "String" } } },
+  "dupPhotoRestricted": "Photo evidence restricted for this incident.",
+  "dupPhotoLoadError": "Unable to load photo evidence.",
+  "dupReviewDemoSnack": "Demo Mode is read-only. Reviewing duplicates requires an authenticated municipal account.",
+  "dupReviewDemoBanner": "Demo Mode is read-only. Confirming or dismissing duplicates requires an authenticated municipal account.",
+  "dupConfirmDialogTitle": "Confirm Duplicate Link",
+  "dupDismissDialogTitle": "Dismiss Duplicate Link",
+  "dupConfirmDialogBody": "Confirm that {lowId} and {highId} are duplicates with {primaryId} as primary?",
+  "@dupConfirmDialogBody": { "placeholders": { "lowId": { "type": "String" }, "highId": { "type": "String" }, "primaryId": { "type": "String" } } },
+  "dupDismissDialogBody": "Mark {lowId} and {highId} as separate incidents?",
+  "@dupDismissDialogBody": { "placeholders": { "lowId": { "type": "String" }, "highId": { "type": "String" } } },
+  "dupConfirmAction": "Confirm",
+  "dupDismissAction": "Dismiss",
+  "dupConflictReloaded": "This duplicate link changed or was already reviewed. Reloaded latest state.",
+  "dupIncidentALabel": "Incident A (Low ID)",
+  "dupIncidentBLabel": "Incident B (High ID)",
+  "dupHeaderStatus": "Status: {status}",
+  "@dupHeaderStatus": { "placeholders": { "status": { "type": "String" } } },
+  "dupHeaderConfidence": "Confidence: {band} ({percent}%)",
+  "@dupHeaderConfidence": { "placeholders": { "band": { "type": "String" }, "percent": { "type": "int" } } },
+  "dupHeaderDistance": "Distance: {meters}m",
+  "@dupHeaderDistance": { "placeholders": { "meters": { "type": "String" } } },
+  "dupHeaderTimeDelta": "Time Delta: {seconds}s",
+  "@dupHeaderTimeDelta": { "placeholders": { "seconds": { "type": "int" } } },
+  "dupHeaderVersion": "Version: v{version}",
+  "@dupHeaderVersion": { "placeholders": { "version": { "type": "int" } } },
+  "dupHeaderReasons": "Reasons: {reasons}",
+  "@dupHeaderReasons": { "placeholders": { "reasons": { "type": "String" } } },
+  "dupSummaryUnavailable": "Incident summary unavailable.",
+  "dupCardSource": "Source: {source}",
+  "@dupCardSource": { "placeholders": { "source": { "type": "String" } } },
+  "dupCardCoordinates": "Coordinates: {lat}, {lng}",
+  "@dupCardCoordinates": { "placeholders": { "lat": { "type": "String" }, "lng": { "type": "String" } } },
+  "dupCardCreated": "Created: {time}",
+  "@dupCardCreated": { "placeholders": { "time": { "type": "String" } } },
+  "dupCardUpdated": "Updated: {time}",
+  "@dupCardUpdated": { "placeholders": { "time": { "type": "String" } } },
+  "dupCardPhotos": "Photos: {count}",
+  "@dupCardPhotos": { "placeholders": { "count": { "type": "int" } } },
+  "dupDecisionHeading": "Duplicate Review Decision",
+  "dupPrimaryPrompt": "Primary Incident (if confirming duplicate):",
+  "dupReasonLabel": "Review Reason *",
+  "dupReasonHint": "Enter justification (3–500 characters)",
+  "dupReasonLengthError": "Reason must be between 3 and 500 characters.",
+  "dupInternalNotesLabel": "Internal Notes (optional)",
+  "dupSubmitting": "Submitting...",
+  "dupConfirmButton": "Confirm Duplicate",
+  "dupDismissButton": "Dismiss (Separate)",
+  "dupCompletedHeading": "Review Completed ({status})",
+  "@dupCompletedHeading": { "placeholders": { "status": { "type": "String" } } },
+  "dupOutcomePrimary": "Primary Incident: {id}",
+  "@dupOutcomePrimary": { "placeholders": { "id": { "type": "String" } } },
+  "dupOutcomeDuplicate": "Duplicate Incident: {id}",
+  "@dupOutcomeDuplicate": { "placeholders": { "id": { "type": "String" } } },
+  "dupOutcomeReviewedBy": "Reviewed By: {actor} ({role})",
+  "@dupOutcomeReviewedBy": { "placeholders": { "actor": { "type": "String" }, "role": { "type": "String" } } },
+  "dupOutcomeReviewedAt": "Reviewed At: {time}",
+  "@dupOutcomeReviewedAt": { "placeholders": { "time": { "type": "String" } } },
+  "dupOutcomeReason": "Reason: {reason}",
+  "@dupOutcomeReason": { "placeholders": { "reason": { "type": "String" } } },
+  "gisMapTitle": "Municipal GIS Operations Map",
+  "gisRefreshMapTooltip": "Refresh Map",
+  "gisDemoBanner": "DEMO MODE: Read-only map. Historical non-demo hotspots are disabled in Demo Mode.",
+  "gisHotspotsUnavailable": "Historical hotspots unavailable right now.",
+  "gisAggregationDefaultNote": "Aggregated from verified/resolved non-demo historical incidents only; does not represent a flood-risk prediction.",
+  "gisLoadMapError": "Unable to load map incidents: {error}",
+  "@gisLoadMapError": { "placeholders": { "error": { "type": "String" } } },
+  "gisInspectTriageButton": "Inspect & Triage Incident",
+  "gisHotspotTitle": "Historical Incident Hotspot ({id})",
+  "@gisHotspotTitle": { "placeholders": { "id": { "type": "String" } } },
+  "gisHotspotStats": "Verified/Resolved Incidents: {count} (Grid: {meters}m)",
+  "@gisHotspotStats": { "placeholders": { "count": { "type": "int" }, "meters": { "type": "int" } } },
+  "gisHotspotCategories": "Categories:",
+  "gisHotspotSeverities": "Severities:",
+  "gisFilterStatus": "Status: {value}",
+  "@gisFilterStatus": { "placeholders": { "value": { "type": "String" } } },
+  "gisFilterCategory": "Cat: {value}",
+  "@gisFilterCategory": { "placeholders": { "value": { "type": "String" } } },
+  "gisFilterSeverity": "Sev: {value}",
+  "@gisFilterSeverity": { "placeholders": { "value": { "type": "String" } } },
+  "gisFilterHotspots": "Hotspots",
+  "gisFilterMinCount": "Min: {count}",
+  "@gisFilterMinCount": { "placeholders": { "count": { "type": "int" } } },
+  "gisFilterReset": "Reset",
+  "gisEmptyViewport": "No incidents or hotspots match the current viewport and filters.",
+  "gisLiveIncidentsCount": "Live Incidents: {count}",
+  "@gisLiveIncidentsCount": { "placeholders": { "count": { "type": "int" } } },
+  "gisHotspotCellsCount": "Historical Hotspot Cells: {count}",
+  "@gisHotspotCellsCount": { "placeholders": { "count": { "type": "int" } } },
+  "munDetailTriageTitle": "Incident Triage",
+  "munDetailVerifiedSuccess": "Incident verified successfully.",
+  "munDetailVerificationFailed": "Verification Failed",
+  "munDetailAssignedSuccess": "Assigned to {team} successfully.",
+  "@munDetailAssignedSuccess": { "placeholders": { "team": { "type": "String" } } },
+  "munDetailAssignmentFailed": "Assignment Failed",
+  "munDetailReassignTitle": "Reassign Field Crew",
+  "munDetailReassignTarget": "Reassigning ticket to: {team}",
+  "@munDetailReassignTarget": { "placeholders": { "team": { "type": "String" } } },
+  "munDetailMandatoryReason": "Mandatory Operational Reason:",
+  "munDetailReassignHint": "e.g. Traffic delay, closer proximity...",
+  "munDetailReassignAction": "Reassign",
+  "munDetailReassignedSuccess": "Reassigned to {team}.",
+  "@munDetailReassignedSuccess": { "placeholders": { "team": { "type": "String" } } },
+  "munDetailReassignmentFailed": "Reassignment Failed",
+  "munDetailUnassignTitle": "Remove Crew Assignment",
+  "munDetailUnassignWarning": "This will remove the current crew and revert the status to VERIFIED.",
+  "munDetailUnassignHint": "e.g. Crew called off, emergency elsewhere...",
+  "munDetailUnassignAction": "Unassign",
+  "munDetailUnassignedSuccess": "Crew assignment removed.",
+  "munDetailUnassignmentFailed": "Unassignment Failed",
+  "munDetailRejectTitle": "Reject Incident Report",
+  "munDetailRejectWarning": "Rejection marks this ticket invalid or out-of-scope and is finalized.",
+  "munDetailRejectReasonLabel": "Mandatory Rejection Reason:",
+  "munDetailRejectHint": "e.g. Duplicate report, false alarm, private drain...",
+  "munDetailRejectConfirm": "Confirm Rejection",
+  "munDetailRejectedSuccess": "Incident rejected.",
+  "munDetailRejectionFailed": "Rejection Failed",
+  "munDetailWorkflowSaved": "Ticket workflow updates saved successfully.",
+  "munDetailWorkflowFailed": "Workflow Update Failed",
+  "munDetailNoPhotos": "No photographic evidence attached to this incident.",
+  "munDetailTerminalBanner": "TERMINAL STATE: {status}",
+  "@munDetailTerminalBanner": { "placeholders": { "status": { "type": "String" } } },
+  "munDetailTerminalResolvedDesc": "This incident has been fully resolved and closed. Further triage transitions and field assignments are locked.",
+  "munDetailTerminalRejectedDesc": "This incident was rejected. Rejection Reason: {reason}",
+  "@munDetailTerminalRejectedDesc": { "placeholders": { "reason": { "type": "String" } } },
+  "munDetailNoReasonRecorded": "No reason recorded.",
+  "munDetailActionsHeading": "MUNICIPAL TRIAGE & ACTIONS",
+  "munDetailVerificationHeading": "INCIDENT VERIFICATION",
+  "munDetailVerificationDesc": "Confirm this citizen report represents a valid municipal drainage hazard before assigning field crews.",
+  "munDetailVerifyButton": "VERIFY INCIDENT TICKET",
+  "munDetailVerifiedAt": "Verified at {time}",
+  "@munDetailVerifiedAt": { "placeholders": { "time": { "type": "String" } } },
+  "munDetailAssignmentHeading": "FIELD CREW ASSIGNMENT",
+  "munDetailCrewDemoNotice": "Notice: Registered field response crews are demonstration units for operational modeling.",
+  "munDetailAssignedCrew": "Assigned Crew: {team}",
+  "@munDetailAssignedCrew": { "placeholders": { "team": { "type": "String" } } },
+  "munDetailSelectTargetCrew": "Select Target Crew",
+  "munDetailReassignCrewBtn": "Reassign Crew",
+  "munDetailUnassignCrewBtn": "Unassign Crew",
+  "munDetailSelectCrewHint": "Select authoritative field crew...",
+  "munDetailSelectCrewPlaceholder": "-- Select Crew --",
+  "munDetailAssignCrewBtn": "ASSIGN SELECTED CREW",
+  "munDetailLifecycleHeading": "LIFECYCLE STATUS TRANSITION",
+  "munDetailStateMachineHelper": "State machine: REPORTED ➔ VERIFIED ➔ ASSIGNED ➔ INVESTIGATING ➔ RESOLVED",
+  "munDetailStatusCurrent": "{status} (Current)",
+  "@munDetailStatusCurrent": { "placeholders": { "status": { "type": "String" } } },
+  "munDetailStatusTransition": "→ Transition to {status}",
+  "@munDetailStatusTransition": { "placeholders": { "status": { "type": "String" } } },
+  "munDetailDispatchNotesHeading": "MUNICIPAL DISPATCH & INVESTIGATION NOTES",
+  "munDetailDispatchNotesHint": "Log equipment dispatched, suction pump deployment, on-site findings, or resolution summary...",
+  "munDetailSaving": "SAVING...",
+  "munDetailSaveUpdates": "SAVE UPDATES",
+  "munDetailRejectBtn": "REJECT",
+  "munDetailInternalNotesHeading": "INTERNAL STAFF NOTES",
+  "munDetailConfidentialBadge": "CONFIDENTIAL STAFF ONLY",
+  "munDetailAuditHeading": "OPERATIONAL AUDIT TRAIL",
+  "munDetailRefreshAuditTooltip": "Refresh Audit Trail",
+  "munDetailNoAudits": "No audit records found for this incident.",
+  "munDetailAuditActor": "Actor: {actor} ({role})",
+  "@munDetailAuditActor": { "placeholders": { "actor": { "type": "String" }, "role": { "type": "String" } } },
+  "munDetailAuditReason": "Reason: {reason}",
+  "@munDetailAuditReason": { "placeholders": { "reason": { "type": "String" } } },
+  "munDetailSimulatedBanner": "SIMULATED DEMO INCIDENT: Pre-seeded demonstration record. Coordinates and reports do not represent a genuine physical event.",
+  "munDetailReportedByMeta": "Reported by {reporter} ({source}) • {timestamp}",
+  "@munDetailReportedByMeta": { "placeholders": { "reporter": { "type": "String" }, "source": { "type": "String" }, "timestamp": { "type": "String" } } },
+  "munDetailHazardDetailsHeading": "HAZARD REPORT DETAILS",
+  "munDetailLocationLabel": "Location: {location}",
+  "@munDetailLocationLabel": { "placeholders": { "location": { "type": "String" } } },
+  "munDetailPhotosAttachedCount": "{count} attached",
+  "@munDetailPhotosAttachedCount": { "placeholders": { "count": { "type": "int" } } },
+  "workerLogoutTitle": "Confirm Worker Logout",
+  "workerLogoutConfirm": "Are you sure you want to end your field crew session?",
+  "workerConsoleTitle": "Worker Field Console",
+  "workerRefreshTasksTooltip": "Refresh tasks",
+  "workerNoCrewAssigned": "No Crew Assigned (Individual Access)",
+  "workerFieldCrewBadge": "FIELD CREW",
+  "workerCachedBadge": "Cached",
+  "workerQueueButton": "Queue",
+  "workerSyncSummaryLine": "Last sync: {lastSync} • Pending: {ops} ops, {photos} photos",
+  "@workerSyncSummaryLine": { "placeholders": { "lastSync": { "type": "String" }, "ops": { "type": "int" }, "photos": { "type": "int" } } },
+  "workerSyncConflictsSuffix": " • Conflicts: {count}",
+  "@workerSyncConflictsSuffix": { "placeholders": { "count": { "type": "int" } } },
+  "workerKpiMyTasks": "My Tasks",
+  "workerKpiInvestigating": "Investigating",
+  "workerKpiResolved": "Resolved",
+  "workerFilterMyCrew": "MY CREW ({count})",
+  "@workerFilterMyCrew": { "placeholders": { "count": { "type": "int" } } },
+  "workerFilterAllActive": "ALL ACTIVE",
+  "workerEmptyMyCrewTitle": "No Tasks Assigned Yet",
+  "workerEmptyAllActiveTitle": "No Active Drainage Incidents",
+  "workerEmptyMyCrewWithTeamDesc": "Your crew ({team}) has no pending tasks assigned at this moment.",
+  "@workerEmptyMyCrewWithTeamDesc": { "placeholders": { "team": { "type": "String" } } },
+  "workerEmptyMyCrewNoTeamDesc": "No tasks are currently assigned to your worker account.",
+  "workerEmptyAllActiveDesc": "All reported drainage incidents have been resolved.",
+  "workerTaskTitle": "Task {id}",
+  "@workerTaskTitle": { "placeholders": { "id": { "type": "String" } } },
+  "workerRefreshIncidentTooltip": "Refresh incident",
+  "workerNoIncidentData": "No incident data available.",
+  "workerErrorSessionExpired": "Session expired or unauthorized. Please sign in again.",
+  "workerErrorAccessDenied": "Access denied: you do not have permission to access or update this incident.",
+  "workerErrorStatusConflict": "Status conflict: this incident was updated elsewhere. Refreshing latest state.",
+  "workerErrorNotFound": "Incident {id} could not be found.",
+  "@workerErrorNotFound": { "placeholders": { "id": { "type": "String" } } },
+  "workerSavedLocallyPendingSync": "Saved locally — Pending Sync",
+  "workerUnableToSaveOffline": "Unable to save offline update: {error}",
+  "@workerUnableToSaveOffline": { "placeholders": { "error": { "type": "String" } } },
+  "workerStatusUpdatedSnack": "Incident status updated to {status}.",
+  "@workerStatusUpdatedSnack": { "placeholders": { "status": { "type": "String" } } },
+  "workerStatusUpdatedRefreshWarning": "Status updated to {status}, but latest incident details could not be refreshed.",
+  "@workerStatusUpdatedRefreshWarning": { "placeholders": { "status": { "type": "String" } } },
+  "workerCoordsCopiedSnack": "Coordinates \"{coords}\" copied to clipboard.",
+  "@workerCoordsCopiedSnack": { "placeholders": { "coords": { "type": "String" } } },
+  "workerNoMapAppSnack": "No map or browser application available to open directions.",
+  "workerMaxPhotosReached": "Maximum of {max} photos per incident reached.",
+  "@workerMaxPhotosReached": { "placeholders": { "max": { "type": "int" } } },
+  "workerUnsupportedImageType": "Unsupported image type \"{mimeType}\". Allowed types: JPEG, PNG, WebP.",
+  "@workerUnsupportedImageType": { "placeholders": { "mimeType": { "type": "String" } } },
+  "workerEmptyImageError": "Selected image is empty.",
+  "workerImageExceedsLimit": "Image \"{filename}\" exceeds the 5 MB per-file limit.",
+  "@workerImageExceedsLimit": { "placeholders": { "filename": { "type": "String" } } },
+  "workerUnableToSelectImage": "Unable to select image: {error}",
+  "@workerUnableToSelectImage": { "placeholders": { "error": { "type": "String" } } },
+  "workerEvidenceSavedLocallySnack": "Evidence saved locally — Pending Sync (not yet uploaded).",
+  "workerUnableToSaveEvidence": "Unable to save evidence locally: {error}",
+  "@workerUnableToSaveEvidence": { "placeholders": { "error": { "type": "String" } } },
+  "workerEvidenceUploadedSnack": "Evidence photos uploaded successfully.",
+  "workerUploadAccessDenied": "Access denied: you may only upload evidence for incidents assigned to you.",
+  "workerUploadFailed": "Upload failed: {error}",
+  "@workerUploadFailed": { "placeholders": { "error": { "type": "String" } } },
+  "workerAssignmentRemovedTitle": "Assignment Removed",
+  "workerAssignmentRemovedShort": "This incident is no longer assigned to you or your crew.",
+  "workerAssignmentRemovedLong": "This incident is no longer assigned to you or your crew. Field controls are disabled.",
+  "workerUploadEvidenceTitle": "Upload Field Evidence",
+  "workerUploadDemoReadOnly": "Demo Mode is read-only. Uploading field evidence requires an authenticated DRAIN-X worker account.",
+  "workerUploadDisabledTerminal": "Evidence uploads are disabled because this incident is {status}.",
+  "@workerUploadDisabledTerminal": { "placeholders": { "status": { "type": "String" } } },
+  "workerUploadEvidenceSlots": "Upload Field Evidence ({slots} slot(s) remaining)",
+  "@workerUploadEvidenceSlots": { "placeholders": { "slots": { "type": "int" } } },
+  "workerCapturePhoto": "Capture Photo",
+  "workerChooseFromGallery": "Choose from Gallery",
+  "workerUploadingPhotosProgress": "Uploading {count} evidence photo(s)...",
+  "@workerUploadingPhotosProgress": { "placeholders": { "count": { "type": "int" } } },
+  "workerRetryUpload": "Retry Upload",
+  "workerUploading": "Uploading...",
+  "workerUploadEvidenceCount": "Upload Evidence ({count})",
+  "@workerUploadEvidenceCount": { "placeholders": { "count": { "type": "int" } } },
+  "workerEvidencePhotoNumber": "Evidence Photo #{index}",
+  "@workerEvidencePhotoNumber": { "placeholders": { "index": { "type": "int" } } },
+  "workerDemoReadOnlyTitle": "Demo Mode — Read-Only",
+  "workerDemoReadOnlyMessage": "Live incident updates require an authenticated DRAIN-X worker account. Demo Mode is read-only.",
+  "workerFieldActionTitle": "Field Action",
+  "workerStartInvestigationDesc": "Begin on-site inspection and update status to INVESTIGATING.",
+  "workerUpdating": "Updating...",
+  "workerStartInvestigationBtn": "Start Investigation",
+  "workerReturnToAssignedDesc": "Investigation is active. Return to ASSIGNED if handing back to queue.",
+  "workerReturnToAssignedBtn": "Return to Assigned",
+  "workerReadOnlyIncidentTitle": "Read-Only Incident ({status})",
+  "@workerReadOnlyIncidentTitle": { "placeholders": { "status": { "type": "String" } } },
+  "workerReadOnlyIncidentDesc": "This incident is {status} and is immutable. No further field status changes are permitted.",
+  "@workerReadOnlyIncidentDesc": { "placeholders": { "status": { "type": "String" } } },
+  "workerVerifiedAwaitingTitle": "Verified — Awaiting Assignment",
+  "workerVerifiedAwaitingDesc": "This incident is verified by municipal triage. Field status actions become available once assigned.",
+  "workerStatusTitle": "Status: {status}",
+  "@workerStatusTitle": { "placeholders": { "status": { "type": "String" } } },
+  "workerNoTransitionAvailable": "No field worker status transition is available for this status.",
+  "workerCachedSnapshotTitle": "Cached — Offline Snapshot",
+  "workerCachedSnapshotWithTime": "Showing locally cached data from {time}. Changes will queue for sync.",
+  "@workerCachedSnapshotWithTime": { "placeholders": { "time": { "type": "String" } } },
+  "workerCachedSnapshotFallback": "Showing locally cached incident data.",
+  "workerPendingSyncTapHint": "Tap to inspect queued updates, conflicts, or retry.",
+  "workerIncidentDescriptionTitle": "Incident Description",
+  "workerLocationCoordsTitle": "Location & Coordinates",
+  "workerCopyCoordsTooltip": "Copy coordinates",
+  "workerOpenDirections": "Open Directions",
+  "workerAssignmentTimelineTitle": "Assignment & Timeline",
+  "workerAssignedCrewLabel": "Assigned Crew",
+  "workerUnassigned": "Unassigned",
+  "workerTeamIdLabel": "Team ID",
+  "workerAssignmentTypeLabel": "Assignment Type",
+  "workerReportedLabel": "Reported",
+  "workerLastUpdatedLabel": "Last Updated",
+  "workerIncidentPhotosTitle": "Incident Photos ({count})",
+  "@workerIncidentPhotosTitle": { "placeholders": { "count": { "type": "int" } } }
+}

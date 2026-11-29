@@ -1,11 +1,15 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import '../../core/config/api_config.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/auth/auth_service.dart';
+import '../../core/localization/domain_l10n.dart';
+import '../../core/localization/locale_controller.dart';
 import '../../models/user_session.dart';
+import '../../widgets/language_selector_button.dart';
 import 'citizen_login_screen.dart';
 import 'municipal_login_screen.dart';
 import 'worker_login_screen.dart';
+import 'supabase_login_screen.dart';
 import '../citizen/citizen_dashboard_screen.dart';
 import '../municipal/municipal_dashboard_screen.dart';
 import '../worker/worker_dashboard_screen.dart';
@@ -18,33 +22,51 @@ class WelcomeScreen extends StatefulWidget {
 }
 
 class _WelcomeScreenState extends State<WelcomeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final session = AuthService().currentSession;
+      if (session == null || !session.isAuthenticated) return;
+
+      final destination = switch (session.role) {
+        UserRole.citizen => '/citizen/dashboard',
+        UserRole.municipality => '/municipal/dashboard',
+        UserRole.fieldWorker => '/worker/dashboard',
+      };
+      Navigator.of(context).pushReplacementNamed(destination);
+    });
+  }
+
   void _openBackendConfigDialog() {
     final controller = TextEditingController(text: ApiConfig.baseUrl);
+    final l10n = context.l10n;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('DRAIN-X API Configuration', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: Text(l10n.welcomeApiDialogTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Set FastAPI backend address reachable from this device:',
-              style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+            Text(
+              l10n.welcomeApiDialogHint,
+              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: controller,
-              decoration: const InputDecoration(
-                labelText: 'Base URL',
+              decoration: InputDecoration(
+                labelText: l10n.welcomeApiBaseUrlLabel,
                 hintText: 'http://10.0.2.2:8000',
               ),
               style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
             ),
             const SizedBox(height: 12),
-            const Text(
-              'Presets:',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+            Text(
+              l10n.welcomeApiPresetsLabel,
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
             ),
             const SizedBox(height: 4),
             ...ApiConfig.presetEnvironments.entries.map(
@@ -64,7 +86,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
           ElevatedButton(
             onPressed: () {
@@ -73,10 +95,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               });
               Navigator.pop(ctx);
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('API Base URL set to: ${ApiConfig.baseUrl}')),
+                SnackBar(content: Text(l10n.welcomeApiUrlSet(ApiConfig.baseUrl))),
               );
             },
-            child: const Text('Save'),
+            child: Text(l10n.save),
           ),
         ],
       ),
@@ -121,10 +143,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       ],
                     ),
                   ),
+                  const LanguageSelectorButton(iconColor: Colors.white70),
                   IconButton(
                     icon: const Icon(Icons.settings_outlined, color: Colors.white70),
                     onPressed: _openBackendConfigDialog,
-                    tooltip: 'Configure Backend API URL',
+                    tooltip: context.l10n.welcomeSettingsTooltip,
                   ),
                 ],
               ),
@@ -159,9 +182,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  const Text(
-                    'DRAIN-X',
-                    style: TextStyle(
+                  Text(
+                    context.l10n.appName,
+                    style: const TextStyle(
                       fontSize: 32,
                       fontWeight: FontWeight.w900,
                       color: Colors.white,
@@ -169,9 +192,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    'Integrated Urban Flood Intelligence',
-                    style: TextStyle(
+                  Text(
+                    context.l10n.welcomeSubtitle,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
                       color: Color(0xFF67E8F9),
@@ -179,10 +203,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Citizen early-warning reporting & municipal field operations platform for coastal urban drainage management.',
+                  Text(
+                    context.l10n.welcomeDescription,
                     textAlign: TextAlign.center,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 12,
                       color: Color(0xFF94A3B8),
                       height: 1.4,
@@ -214,11 +238,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Active: ${AuthService().currentSession!.name}',
+                              context.l10n.welcomeActiveSession(AuthService().currentSession!.name),
                               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
                             ),
                             Text(
-                              AuthService().currentSession!.role.displayName,
+                              DomainL10n.roleDisplayName(AuthService().currentSession!.role, context.l10n),
                               style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8)),
                             ),
                           ],
@@ -235,11 +259,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             Navigator.push(context, MaterialPageRoute(builder: (_) => WorkerDashboardScreen(workerName: session.name, assignedTeam: session.assignedTeam ?? 'Team Alpha')));
                           }
                         },
-                        child: const Text('RESUME', style: TextStyle(fontSize: 11, color: AppTheme.accentTeal, fontWeight: FontWeight.bold)),
+                        child: Text(context.l10n.welcomeResume, style: const TextStyle(fontSize: 11, color: AppTheme.accentTeal, fontWeight: FontWeight.bold)),
                       ),
                       IconButton(
                         icon: const Icon(Icons.close, size: 16, color: Colors.white54),
-                        tooltip: 'Logout',
+                        tooltip: context.l10n.welcomeLogoutTooltip,
                         onPressed: () {
                           setState(() {
                             AuthService().logout();
@@ -253,7 +277,31 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               const SizedBox(height: 12),
             ],
 
-            // Three Distinct Entry Experience Cards
+            // Real Supabase account sign-in is separate from the demo portals.
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const SupabaseLoginScreen()),
+                    );
+                  },
+                  icon: const Icon(Icons.lock_outline),
+                  label: Text(context.l10n.welcomeSignInAccount),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    foregroundColor: AppTheme.accentTeal,
+                    side: const BorderSide(color: AppTheme.accentTeal),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Three Distinct Entry Experience Cards (Demo Mode)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Column(
@@ -289,23 +337,23 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             child: const Icon(Icons.person_pin_circle_outlined, size: 28, color: Colors.white),
                           ),
                           const SizedBox(width: 14),
-                          const Expanded(
+                          Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'CITIZEN PORTAL',
-                                  style: TextStyle(
+                                  context.l10n.portalCitizenTitle,
+                                  style: const TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.bold,
                                     color: Colors.white,
                                     letterSpacing: 0.5,
                                   ),
                                 ),
-                                SizedBox(height: 3),
+                                const SizedBox(height: 3),
                                 Text(
-                                  'Report drainage blockage, waterlogging & track municipal resolution.',
-                                  style: TextStyle(fontSize: 11, color: Color(0xFFE2E8F0)),
+                                  context.l10n.portalCitizenDesc,
+                                  style: const TextStyle(fontSize: 11, color: Color(0xFFE2E8F0)),
                                 ),
                               ],
                             ),
@@ -345,23 +393,23 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             child: const Icon(Icons.shield_outlined, size: 28, color: Color(0xFF38BDF8)),
                           ),
                           const SizedBox(width: 14),
-                          const Expanded(
+                          Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'MUNICIPAL OPERATIONS',
-                                  style: TextStyle(
+                                  context.l10n.portalMunicipalTitle,
+                                  style: const TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.bold,
                                     color: Colors.white,
                                     letterSpacing: 0.5,
                                   ),
                                 ),
-                                SizedBox(height: 3),
+                                const SizedBox(height: 3),
                                 Text(
-                                  'Field crew triage, work-order dispatch & incident lifecycle management.',
-                                  style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+                                  context.l10n.portalMunicipalDesc,
+                                  style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
                                 ),
                               ],
                             ),
@@ -401,23 +449,23 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             child: const Icon(Icons.handyman_outlined, size: 28, color: Color(0xFFF59E0B)),
                           ),
                           const SizedBox(width: 14),
-                          const Expanded(
+                          Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'FIELD WORKER PORTAL',
-                                  style: TextStyle(
+                                  context.l10n.portalWorkerTitle,
+                                  style: const TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.bold,
                                     color: Colors.white,
                                     letterSpacing: 0.5,
                                   ),
                                 ),
-                                SizedBox(height: 3),
+                                const SizedBox(height: 3),
                                 Text(
-                                  'Drainage maintenance crew, task triage, observation logs & site evidence.',
-                                  style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+                                  context.l10n.portalWorkerDesc,
+                                  style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
                                 ),
                               ],
                             ),
@@ -437,7 +485,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: Text(
-                'API Target: ${ApiConfig.baseUrl}',
+                context.l10n.welcomeApiTarget(ApiConfig.baseUrl),
                 style: const TextStyle(
                   fontFamily: 'monospace',
                   fontSize: 11,

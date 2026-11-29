@@ -1,22 +1,38 @@
+﻿import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/auth/auth_service.dart';
+import '../../core/localization/domain_l10n.dart';
+import '../../core/localization/locale_controller.dart';
 import '../../core/network/api_client.dart';
+import '../../core/network/dashboard_realtime_sync.dart';
+import '../../core/network/incident_stream_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/incident.dart';
+import '../../models/incident_stream_event.dart';
 import '../../widgets/incident_card.dart';
 import '../../widgets/kpi_card.dart';
 import '../../widgets/empty_state_view.dart';
+import '../../widgets/language_selector_button.dart';
 import '../auth/welcome_screen.dart';
+import 'municipal_alerts_screen.dart';
+import 'municipal_duplicate_queue_screen.dart';
+import 'municipal_gis_map_screen.dart';
 import 'municipal_incident_detail_screen.dart';
 
 class MunicipalDashboardScreen extends StatefulWidget {
   final String officerName;
   final ApiClient? apiClient;
+  final AuthService? authService;
+  final IncidentStreamService? streamService;
+  final Duration pollingInterval;
 
   const MunicipalDashboardScreen({
     super.key,
     required this.officerName,
     this.apiClient,
+    this.authService,
+    this.streamService,
+    this.pollingInterval = const Duration(seconds: 30),
   });
 
   @override
@@ -25,6 +41,8 @@ class MunicipalDashboardScreen extends StatefulWidget {
 
 class _MunicipalDashboardScreenState extends State<MunicipalDashboardScreen> {
   late final ApiClient _apiClient;
+  late final AuthService _authService;
+  late final DashboardRealtimeCoordinator _realtime;
   List<Incident> _incidents = [];
   Map<String, dynamic>? _backendKpis;
   bool _isLoading = true;
@@ -37,21 +55,107 @@ class _MunicipalDashboardScreenState extends State<MunicipalDashboardScreen> {
   String _selectedSourceFilter = 'ALL';
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
+  bool _municipalRefreshInFlight = false;
+  bool _municipalRefreshQueued = false;
+  bool _kpiRefreshInFlight = false;
+  bool _kpiRefreshQueued = false;
+  final Map<String, Incident> _liveUpdatesDuringFetch = <String, Incident>{};
 
   @override
   void initState() {
     super.initState();
     _apiClient = widget.apiClient ?? ApiClient();
-    _fetchIncidents();
+    _authService = widget.authService ?? AuthService();
+    _realtime = DashboardRealtimeCoordinator(
+      streamService: widget.streamService,
+      pollingInterval: widget.pollingInterval,
+      onRefresh: () => _fetchIncidents(silent: true),
+      onEvent: _handleStreamEvent,
+      isMounted: () => mounted,
+      isDemoMode: () => _authService.isDemo,
+    );
+    unawaited(_initializeDataAndRealtime());
   }
 
-  Future<void> _fetchIncidents() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-      _isUnauthorized = false;
-      _isSessionExpired = false;
-    });
+  Future<void> _initializeDataAndRealtime() async {
+    await _fetchIncidents();
+    if (!mounted) return;
+    _realtime.start();
+  }
+
+  @override
+  void dispose() {
+    unawaited(_realtime.dispose());
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _handleStreamEvent(IncidentStreamEvent event) {
+    if (!mounted) return;
+    if (event.eventType.isDuplicateEvent) {
+      unawaited(_fetchIncidents(silent: true));
+      return;
+    }
+    if (!event.eventType.isIncidentLifecycle) return;
+
+    final incoming = event.incident;
+    if (incoming != null) {
+      if (_municipalRefreshInFlight) {
+        _liveUpdatesDuringFetch[incoming.id] = incoming;
+      }
+      setState(() {
+        _incidents = DashboardRealtimeCoordinator.upsertIncident(
+          _incidents,
+          incoming,
+        );
+      });
+      unawaited(_refreshMunicipalKpis());
+    } else {
+      unawaited(_fetchIncidents(silent: true));
+    }
+  }
+
+  Future<void> _refreshMunicipalKpis() async {
+    if (_kpiRefreshInFlight) {
+      _kpiRefreshQueued = true;
+      return;
+    }
+    _kpiRefreshInFlight = true;
+    try {
+      final kpiData = await _apiClient.getMunicipalKpis();
+      if (!mounted) return;
+      setState(() {
+        _backendKpis = kpiData;
+      });
+    } catch (_) {
+      // Soft fallback to local KPI derivation
+    } finally {
+      _kpiRefreshInFlight = false;
+      if (_kpiRefreshQueued && mounted) {
+        _kpiRefreshQueued = false;
+        unawaited(_refreshMunicipalKpis());
+      } else {
+        _kpiRefreshQueued = false;
+      }
+    }
+  }
+
+  Future<void> _fetchIncidents({bool silent = false}) async {
+    if (_municipalRefreshInFlight) {
+      _municipalRefreshQueued = true;
+      return;
+    }
+    _municipalRefreshInFlight = true;
+    _liveUpdatesDuringFetch.clear();
+
+    if (!silent) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+        _isUnauthorized = false;
+        _isSessionExpired = false;
+      });
+    }
 
     try {
       // 1. Attempt authoritative backend KPI retrieval
@@ -79,11 +183,18 @@ class _MunicipalDashboardScreenState extends State<MunicipalDashboardScreen> {
         );
       }
 
+      if (!mounted) return;
+      final reconciled = DashboardRealtimeCoordinator.reconcileRestSnapshot(
+        items,
+        _liveUpdatesDuringFetch,
+      );
       setState(() {
-        _incidents = items;
+        _incidents = reconciled;
         _isLoading = false;
+        _errorMessage = null;
       });
     } on ApiException catch (e) {
+      if (!mounted || silent) return;
       setState(() {
         _errorMessage = e.message;
         _isSessionExpired = (e.statusCode == 401);
@@ -91,10 +202,20 @@ class _MunicipalDashboardScreenState extends State<MunicipalDashboardScreen> {
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted || silent) return;
       setState(() {
         _errorMessage = e.toString();
         _isLoading = false;
       });
+    } finally {
+      _municipalRefreshInFlight = false;
+      _liveUpdatesDuringFetch.clear();
+      if (_municipalRefreshQueued && mounted) {
+        _municipalRefreshQueued = false;
+        unawaited(_fetchIncidents(silent: true));
+      } else {
+        _municipalRefreshQueued = false;
+      }
     }
   }
 
@@ -123,20 +244,70 @@ class _MunicipalDashboardScreenState extends State<MunicipalDashboardScreen> {
     final demoCount = _backendKpis?['demo_incidents_count'] ??
         _incidents.where((i) => i.isDemo).length;
 
+    final l10n = context.l10n;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Municipal Operations'),
+        title: Text(l10n.municipalOperationsTitle),
         actions: [
+          const LanguageSelectorButton(),
+          IconButton(
+            icon: const Icon(Icons.map_outlined),
+            tooltip: l10n.municipalGisMapTooltip,
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => MunicipalGisMapScreen(
+                    officerName: widget.officerName,
+                    apiClient: _apiClient,
+                    authService: _authService,
+                    streamService: _realtime.streamService,
+                  ),
+                ),
+              );
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.compare_arrows_rounded),
+            tooltip: l10n.municipalDuplicateQueueTooltip,
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => MunicipalDuplicateQueueScreen(
+                    apiClient: _apiClient,
+                    authService: _authService,
+                    streamService: _realtime.streamService,
+                  ),
+                ),
+              );
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.notifications_active_outlined),
+            tooltip: l10n.municipalManageAlertsTooltip,
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => MunicipalAlertsScreen(
+                    apiClient: _apiClient,
+                    authService: _authService,
+                  ),
+                ),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh Queue',
+            tooltip: l10n.municipalRefreshQueueTooltip,
             onPressed: _fetchIncidents,
           ),
           IconButton(
             icon: const Icon(Icons.logout),
-            tooltip: 'Logout',
+            tooltip: l10n.citizenLogoutButton,
             onPressed: () {
-              AuthService().logout();
+              _authService.logout();
               Navigator.pushAndRemoveUntil(
                 context,
                 MaterialPageRoute(builder: (_) => const WelcomeScreen()),
@@ -181,9 +352,9 @@ class _MunicipalDashboardScreenState extends State<MunicipalDashboardScreen> {
                         borderRadius: BorderRadius.circular(4),
                         border: Border.all(color: const Color(0xFF6366F1)),
                       ),
-                      child: const Text(
-                        'PANAJI BASIN',
-                        style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFFA5B4FC)),
+                      child: Text(
+                        l10n.municipalPanajiBasinBadge,
+                        style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFFA5B4FC)),
                       ),
                     ),
                   ],
@@ -195,65 +366,64 @@ class _MunicipalDashboardScreenState extends State<MunicipalDashboardScreen> {
               // KPI Metrics Grid
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Column(
-                  children: [
-                    Row(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final cardWidth = (constraints.maxWidth - 8) / 2;
+
+                    return Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
-                        Expanded(
+                        SizedBox(
+                          width: cardWidth,
                           child: KpiCard(
-                            title: 'Total Tickets',
+                            title: l10n.municipalKpiTotalTickets,
                             value: '$total',
                             icon: Icons.assignment_outlined,
                             accentColor: const Color(0xFF0284C7),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
+                        SizedBox(
+                          width: cardWidth,
                           child: KpiCard(
-                            title: 'Active Open',
+                            title: l10n.municipalKpiActiveOpen,
                             value: '$open',
                             icon: Icons.hourglass_top,
                             accentColor: const Color(0xFF2563EB),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
+                        SizedBox(
+                          width: cardWidth,
                           child: KpiCard(
-                            title: 'Critical/High',
+                            title: l10n.municipalKpiCriticalHigh,
                             value: '$criticalOrHigh',
                             icon: Icons.warning_amber_rounded,
                             accentColor: AppTheme.severityCritical,
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
+                        SizedBox(
+                          width: cardWidth,
                           child: KpiCard(
-                            title: 'Crews Dispatched',
+                            title: l10n.municipalKpiCrewsDispatched,
                             value: '$assigned',
                             icon: Icons.groups_outlined,
                             accentColor: const Color(0xFF4F46E5),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
+                        SizedBox(
+                          width: cardWidth,
                           child: KpiCard(
-                            title: 'Resolved',
+                            title: l10n.municipalKpiResolved,
                             value: '$resolved',
                             icon: Icons.check_circle_outline,
                             accentColor: const Color(0xFF16A34A),
                           ),
                         ),
                       ],
-                    ),
-                  ],
+                    );
+                  },
                 ),
               ),
-
-              const SizedBox(height: 10),
 
               // Audit Transparency & Source Breakdown Banner
               Padding(
@@ -266,10 +436,13 @@ class _MunicipalDashboardScreenState extends State<MunicipalDashboardScreen> {
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  child: Wrap(
+                    spacing: 16,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.spaceBetween,
                     children: [
                       Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Container(
                             width: 8,
@@ -281,7 +454,7 @@ class _MunicipalDashboardScreenState extends State<MunicipalDashboardScreen> {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            'Genuine: $genuineCount',
+                            l10n.municipalGenuineCount(genuineCount),
                             style: const TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
@@ -291,6 +464,7 @@ class _MunicipalDashboardScreenState extends State<MunicipalDashboardScreen> {
                         ],
                       ),
                       Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Container(
                             width: 8,
@@ -302,7 +476,7 @@ class _MunicipalDashboardScreenState extends State<MunicipalDashboardScreen> {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            'Demo Seeds: $demoCount',
+                            l10n.municipalDemoSeedsCount(demoCount),
                             style: const TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
@@ -329,7 +503,7 @@ class _MunicipalDashboardScreenState extends State<MunicipalDashboardScreen> {
                     });
                   },
                   decoration: InputDecoration(
-                    hintText: 'Search ticket ID, description, crew...',
+                    hintText: l10n.municipalSearchHint,
                     prefixIcon: const Icon(Icons.search, size: 20),
                     suffixIcon: _searchQuery.isNotEmpty
                         ? IconButton(
@@ -363,10 +537,13 @@ class _MunicipalDashboardScreenState extends State<MunicipalDashboardScreen> {
                     'RESOLVED',
                   ].map((st) {
                     final isSelected = _selectedStatusFilter == st;
+                    final label = st == 'ALL'
+                        ? l10n.municipalFilterAll
+                        : DomainL10n.incidentStatusLabel(st, l10n);
                     return Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: FilterChip(
-                        label: Text(st, style: TextStyle(fontSize: 11, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
+                        label: Text(label, style: TextStyle(fontSize: 11, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
                         selected: isSelected,
                         selectedColor: const Color(0xFFE0E7FF),
                         checkmarkColor: const Color(0xFF4338CA),
@@ -399,11 +576,14 @@ class _MunicipalDashboardScreenState extends State<MunicipalDashboardScreen> {
                     'LOW',
                   ].map((sev) {
                     final isSelected = _selectedSeverityFilter == sev;
+                    final label = sev == 'ALL'
+                        ? l10n.municipalFilterAllSeverities
+                        : DomainL10n.severityLabel(sev, l10n);
                     return Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: FilterChip(
                         label: Text(
-                          sev == 'ALL' ? 'ALL SEVERITIES' : sev,
+                          label,
                           style: TextStyle(fontSize: 10, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal),
                         ),
                         selected: isSelected,
@@ -437,15 +617,18 @@ class _MunicipalDashboardScreenState extends State<MunicipalDashboardScreen> {
                     'SENSOR',
                   ].map((src) {
                     final isSelected = _selectedSourceFilter == src;
+                    final label = src == 'ALL'
+                        ? l10n.municipalFilterAllSources
+                        : src == 'DEMO'
+                            ? l10n.municipalFilterDemoSeeds
+                            : src == 'CITIZEN'
+                                ? l10n.sourceCitizen
+                                : l10n.sourceSensor;
                     return Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: FilterChip(
                         label: Text(
-                          src == 'ALL'
-                              ? 'ALL SOURCES'
-                              : src == 'DEMO'
-                                  ? 'DEMO SEEDS'
-                                  : src,
+                          label,
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
@@ -477,12 +660,14 @@ class _MunicipalDashboardScreenState extends State<MunicipalDashboardScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'FIELD INCIDENT QUEUE',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569), letterSpacing: 0.5),
+                    Expanded(
+                      child: Text(
+                        l10n.municipalQueueHeader,
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569), letterSpacing: 0.5),
+                      ),
                     ),
                     Text(
-                      '${_filteredIncidents.length} shown',
+                      l10n.citizenFeedShownCount(_filteredIncidents.length),
                       style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                     ),
                   ],
@@ -510,15 +695,15 @@ class _MunicipalDashboardScreenState extends State<MunicipalDashboardScreen> {
                     children: [
                       const Icon(Icons.lock_clock, color: Color(0xFFDC2626), size: 36),
                       const SizedBox(height: 8),
-                      const Text(
-                        'Session Expired (HTTP 401)',
-                        style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF991B1B)),
+                      Text(
+                        l10n.municipalSessionExpiredTitle,
+                        style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF991B1B)),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
-                        'Your authentication token has expired. Please re-authenticate.',
+                      Text(
+                        l10n.municipalSessionExpiredBody,
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12, color: Color(0xFF7F1D1D)),
+                        style: const TextStyle(fontSize: 12, color: Color(0xFF7F1D1D)),
                       ),
                       const SizedBox(height: 12),
                       ElevatedButton(
@@ -530,7 +715,7 @@ class _MunicipalDashboardScreenState extends State<MunicipalDashboardScreen> {
                             (route) => false,
                           );
                         },
-                        child: const Text('Return to Login'),
+                        child: Text(l10n.municipalReturnToLogin),
                       ),
                     ],
                   ),
@@ -544,19 +729,19 @@ class _MunicipalDashboardScreenState extends State<MunicipalDashboardScreen> {
                     border: Border.all(color: const Color(0xFFF59E0B)),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Column(
+                  child: Column(
                     children: [
-                      Icon(Icons.gpp_bad, color: Color(0xFFD97706), size: 36),
-                      SizedBox(height: 8),
+                      const Icon(Icons.gpp_bad, color: Color(0xFFD97706), size: 36),
+                      const SizedBox(height: 8),
                       Text(
-                        'Municipal Access Restricted (HTTP 403)',
-                        style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF92400E)),
+                        l10n.municipalAccessRestrictedTitle,
+                        style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF92400E)),
                       ),
-                      SizedBox(height: 4),
+                      const SizedBox(height: 4),
                       Text(
-                        'This operations queue requires municipal officer or administrator credentials. Citizen and field worker roles are denied through server-side validation.',
+                        l10n.municipalAccessRestrictedBody,
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12, color: Color(0xFF78350F)),
+                        style: const TextStyle(fontSize: 12, color: Color(0xFF78350F)),
                       ),
                     ],
                   ),
@@ -582,17 +767,17 @@ class _MunicipalDashboardScreenState extends State<MunicipalDashboardScreen> {
                       const SizedBox(height: 12),
                       OutlinedButton.icon(
                         icon: const Icon(Icons.refresh, size: 16),
-                        label: const Text('Retry Connection'),
+                        label: Text(l10n.citizenRetryConnection),
                         onPressed: _fetchIncidents,
                       ),
                     ],
                   ),
                 )
               else if (_filteredIncidents.isEmpty)
-                const EmptyStateView(
+                EmptyStateView(
                   icon: Icons.inbox_outlined,
-                  title: 'No Matching Tickets',
-                  description: 'No municipal incidents found matching the specified filters.',
+                  title: l10n.municipalNoMatchingTickets,
+                  description: l10n.municipalNoMatchingTicketsDesc,
                 )
               else
                 ListView.builder(
@@ -610,6 +795,9 @@ class _MunicipalDashboardScreenState extends State<MunicipalDashboardScreen> {
                             builder: (_) => MunicipalIncidentDetailScreen(
                               incidentId: item.id,
                               officerName: widget.officerName,
+                              apiClient: _apiClient,
+                              authService: _authService,
+                              streamService: _realtime.streamService,
                             ),
                           ),
                         );
@@ -656,3 +844,5 @@ extension IncidentFilter on List<Incident> {
     }).toList();
   }
 }
+
+

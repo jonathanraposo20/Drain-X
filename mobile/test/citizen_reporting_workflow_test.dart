@@ -743,7 +743,7 @@ void main() {
 
       expect(find.text('Ticket: INC-DETAIL-01'), findsOneWidget);
       expect(find.text('Urban Flooding'), findsOneWidget);
-      expect(find.text('Stage: INVESTIGATING'), findsOneWidget);
+      expect(find.text('Stage: Investigating'), findsOneWidget);
       expect(find.text('MUNICIPAL WORKFLOW LIFECYCLE'), findsOneWidget);
       expect(find.textContaining('Road completely submerged'), findsOneWidget);
       expect(find.textContaining('15.4950° N, 73.8210° E'), findsOneWidget);

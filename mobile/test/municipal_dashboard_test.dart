@@ -214,8 +214,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Tap 'RESOLVED' filter chip
-      await tester.tap(find.widgetWithText(FilterChip, 'RESOLVED'));
+      // Tap 'Resolved' filter chip
+      await tester.tap(find.widgetWithText(FilterChip, 'Resolved'));
       await tester.pumpAndSettle();
 
       expect(find.text('INC-DEMO-04'), findsOneWidget);

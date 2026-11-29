@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/auth/auth_service.dart';
+import '../../core/localization/locale_controller.dart';
 import '../../models/incident.dart';
 import '../../models/user_session.dart';
 import '../worker/worker_dashboard_screen.dart';
@@ -61,9 +62,10 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Field Worker Demo Login'),
+        title: Text(l10n.workerDemoAppBarTitle),
         backgroundColor: const Color(0xFF0F172A),
       ),
       body: SafeArea(
@@ -84,17 +86,17 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
                     child: const Icon(Icons.handyman_outlined, size: 28, color: Color(0xFFD97706)),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Field Maintenance Crew Console',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                          l10n.workerDemoHeading,
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
                         ),
                         Text(
-                          'On-ground Drainage Triage & Evidence Dispatch',
-                          style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                          l10n.workerDemoSubheading,
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                         ),
                       ],
                     ),
@@ -112,15 +114,15 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: const Color(0xFFFDE68A)),
                 ),
-                child: const Row(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.construction, size: 16, color: Color(0xFFD97706)),
-                    SizedBox(width: 8),
+                    const Icon(Icons.construction, size: 16, color: Color(0xFFD97706)),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'DEMO MODE: Password authentication is disabled for evaluation. Selecting a field crew identity associates investigation logs, status transitions, and photo evidence with that unit.',
-                        style: TextStyle(fontSize: 11, color: Color(0xFF92400E), height: 1.4),
+                        l10n.workerDemoNotice,
+                        style: const TextStyle(fontSize: 11, color: Color(0xFF92400E), height: 1.4),
                       ),
                     ),
                   ],
@@ -129,9 +131,9 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
 
               const SizedBox(height: 24),
 
-              const Text(
-                'FIELD CREW / TECHNICIAN IDENTITY',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569), letterSpacing: 0.5),
+              Text(
+                l10n.workerIdentityHeading,
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569), letterSpacing: 0.5),
               ),
               const SizedBox(height: 8),
 
@@ -197,9 +199,9 @@ class _WorkerLoginScreenState extends State<WorkerLoginScreen> {
                   ),
                   onPressed: _proceedToWorkerDashboard,
                   icon: const Icon(Icons.assignment_turned_in_outlined, color: Colors.white),
-                  label: const Text(
-                    'ENTER WORKER CONSOLE',
-                    style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5, color: Colors.white),
+                  label: Text(
+                    l10n.enterWorkerConsole,
+                    style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5, color: Colors.white),
                   ),
                 ),
               ),

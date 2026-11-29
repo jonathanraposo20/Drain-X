@@ -1,19 +1,31 @@
+﻿import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../../core/config/api_config.dart';
+import '../../core/auth/auth_service.dart';
+import '../../core/localization/domain_l10n.dart';
+import '../../core/localization/locale_controller.dart';
 import '../../core/network/api_client.dart';
+import '../../core/network/incident_detail_realtime_sync.dart';
+import '../../core/network/incident_stream_service.dart';
 import '../../models/incident.dart';
+import '../../widgets/authenticated_network_image.dart';
 import '../../widgets/severity_badge.dart';
 import '../../widgets/status_badge.dart';
 
 class MunicipalIncidentDetailScreen extends StatefulWidget {
   final String incidentId;
   final String officerName;
+  final ApiClient? apiClient;
+  final AuthService? authService;
+  final IncidentStreamService? streamService;
 
   const MunicipalIncidentDetailScreen({
     super.key,
     required this.incidentId,
     required this.officerName,
+    this.apiClient,
+    this.authService,
+    this.streamService,
   });
 
   @override
@@ -21,10 +33,13 @@ class MunicipalIncidentDetailScreen extends StatefulWidget {
 }
 
 class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailScreen> {
-  final ApiClient _apiClient = ApiClient();
+  late final ApiClient _apiClient;
+  late final AuthService _authService;
+  late final IncidentDetailRealtimeSync _realtimeSync;
   Incident? _incident;
   bool _isLoading = true;
   String? _errorMessage;
+  int _fetchGeneration = 0;
 
   String? _selectedNextStatus;
   String? _selectedAssignedTeam;
@@ -38,45 +53,77 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
   @override
   void initState() {
     super.initState();
-    _fetchDetails();
+    _apiClient = widget.apiClient ?? ApiClient();
+    _authService = widget.authService ?? AuthService();
+    _realtimeSync = IncidentDetailRealtimeSync(
+      incidentId: widget.incidentId,
+      streamService: widget.streamService,
+      onRefresh: _fetchDetails,
+      isMounted: () => mounted,
+      isDemoMode: () => _authService.isDemo,
+    );
+    unawaited(_initializeAndStartRealtime());
   }
 
-  Future<void> _fetchDetails() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+  Future<void> _initializeAndStartRealtime() async {
+    await _fetchDetails();
+    if (!mounted) return;
+    _realtimeSync.start();
+  }
+
+  @override
+  void dispose() {
+    unawaited(_realtimeSync.dispose());
+    _notesController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _fetchDetails({bool silent = false}) async {
+    final generation = ++_fetchGeneration;
+    if (!silent) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
 
     try {
       final incident = await _apiClient.getIncident(widget.incidentId);
-      List<FieldTeam> teams = [];
-      try {
-        teams = await _apiClient.getFieldTeams();
-      } catch (_) {
-        teams = IncidentConstants.fieldTeams.map((name) => FieldTeam(
-          teamId: name.split(' ')[1],
-          name: name,
-          zone: 'Panaji',
-        )).toList();
+      List<FieldTeam> teams = _fieldTeams;
+      if (!silent || teams.isEmpty) {
+        try {
+          teams = await _apiClient.getFieldTeams();
+        } catch (_) {
+          teams = IncidentConstants.fieldTeams.map((name) => FieldTeam(
+            teamId: name.split(' ')[1],
+            name: name,
+            zone: 'Panaji',
+          )).toList();
+        }
       }
 
       List<IncidentAudit> audits = [];
       try {
         audits = await _apiClient.getIncidentAudits(widget.incidentId);
       } catch (_) {
-        audits = [];
+        audits = silent ? _audits : [];
       }
 
+      if (!mounted || generation != _fetchGeneration) return;
       setState(() {
         _incident = incident;
         _fieldTeams = teams;
         _audits = audits;
         _selectedNextStatus = incident.status;
         _selectedAssignedTeam = incident.assignedTo;
-        _notesController.text = incident.municipalNotes ?? '';
+        if (!silent) {
+          _notesController.text = incident.municipalNotes ?? '';
+        }
         _isLoading = false;
+        _errorMessage = null;
       });
     } catch (e) {
+      if (!mounted || silent || generation != _fetchGeneration) return;
       setState(() {
         _errorMessage = e.toString();
         _isLoading = false;
@@ -113,14 +160,14 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
       _loadAudits();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          backgroundColor: Color(0xFF7E22CE),
-          content: Text('Incident verified successfully.'),
+        SnackBar(
+          backgroundColor: const Color(0xFF7E22CE),
+          content: Text(context.l10n.munDetailVerifiedSuccess),
         ),
       );
     } catch (e) {
       setState(() => _isSaving = false);
-      _showErrorDialog('Verification Failed', e.toString());
+      _showErrorDialog(context.l10n.munDetailVerificationFailed, e.toString());
     }
   }
 
@@ -144,12 +191,12 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: const Color(0xFF16A34A),
-          content: Text('Assigned to $teamName successfully.'),
+          content: Text(context.l10n.munDetailAssignedSuccess(teamName)),
         ),
       );
     } catch (e) {
       setState(() => _isSaving = false);
-      _showErrorDialog('Assignment Failed', e.toString());
+      _showErrorDialog(context.l10n.munDetailAssignmentFailed, e.toString());
     }
   }
 
@@ -158,30 +205,30 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Reassign Field Crew', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+        title: Text(context.l10n.munDetailReassignTitle, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Reassigning ticket to: $newTeamName', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            Text(context.l10n.munDetailReassignTarget(newTeamName), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
             const SizedBox(height: 12),
-            const Text('Mandatory Operational Reason:', style: TextStyle(fontSize: 11, color: Color(0xFF475569))),
+            Text(context.l10n.munDetailMandatoryReason, style: const TextStyle(fontSize: 11, color: Color(0xFF475569))),
             const SizedBox(height: 4),
             TextField(
               controller: reasonController,
-              decoration: const InputDecoration(
-                hintText: 'e.g. Traffic delay, closer proximity...',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                hintText: context.l10n.munDetailReassignHint,
+                border: const OutlineInputBorder(),
               ),
               style: const TextStyle(fontSize: 12),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l10n.cancel)),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Reassign'),
+            child: Text(context.l10n.munDetailReassignAction),
           ),
         ],
       ),
@@ -203,11 +250,11 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
         _loadAudits();
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(backgroundColor: const Color(0xFF16A34A), content: Text('Reassigned to $newTeamName.')),
+          SnackBar(backgroundColor: const Color(0xFF16A34A), content: Text(context.l10n.munDetailReassignedSuccess(newTeamName))),
         );
       } catch (e) {
         setState(() => _isSaving = false);
-        _showErrorDialog('Reassignment Failed', e.toString());
+        _showErrorDialog(context.l10n.munDetailReassignmentFailed, e.toString());
       }
     }
   }
@@ -217,31 +264,31 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Remove Crew Assignment', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+        title: Text(context.l10n.munDetailUnassignTitle, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('This will remove the current crew and revert the status to VERIFIED.', style: TextStyle(fontSize: 12)),
+            Text(context.l10n.munDetailUnassignWarning, style: const TextStyle(fontSize: 12)),
             const SizedBox(height: 12),
-            const Text('Mandatory Operational Reason:', style: TextStyle(fontSize: 11, color: Color(0xFF475569))),
+            Text(context.l10n.munDetailMandatoryReason, style: const TextStyle(fontSize: 11, color: Color(0xFF475569))),
             const SizedBox(height: 4),
             TextField(
               controller: reasonController,
-              decoration: const InputDecoration(
-                hintText: 'e.g. Crew called off, emergency elsewhere...',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                hintText: context.l10n.munDetailUnassignHint,
+                border: const OutlineInputBorder(),
               ),
               style: const TextStyle(fontSize: 12),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l10n.cancel)),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.amber[800]),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Unassign'),
+            child: Text(context.l10n.munDetailUnassignAction),
           ),
         ],
       ),
@@ -263,11 +310,11 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
         _loadAudits();
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(backgroundColor: Color(0xFFD97706), content: Text('Crew assignment removed.')),
+          SnackBar(backgroundColor: const Color(0xFFD97706), content: Text(context.l10n.munDetailUnassignedSuccess)),
         );
       } catch (e) {
         setState(() => _isSaving = false);
-        _showErrorDialog('Unassignment Failed', e.toString());
+        _showErrorDialog(context.l10n.munDetailUnassignmentFailed, e.toString());
       }
     }
   }
@@ -277,31 +324,31 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Reject Incident Report', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.red)),
+        title: Text(context.l10n.munDetailRejectTitle, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.red)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Rejection marks this ticket invalid or out-of-scope and is finalized.', style: TextStyle(fontSize: 12)),
+            Text(context.l10n.munDetailRejectWarning, style: const TextStyle(fontSize: 12)),
             const SizedBox(height: 12),
-            const Text('Mandatory Rejection Reason:', style: TextStyle(fontSize: 11, color: Color(0xFF475569))),
+            Text(context.l10n.munDetailRejectReasonLabel, style: const TextStyle(fontSize: 11, color: Color(0xFF475569))),
             const SizedBox(height: 4),
             TextField(
               controller: reasonController,
-              decoration: const InputDecoration(
-                hintText: 'e.g. Duplicate report, false alarm, private drain...',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                hintText: context.l10n.munDetailRejectHint,
+                border: const OutlineInputBorder(),
               ),
               style: const TextStyle(fontSize: 12),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l10n.cancel)),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red[700]),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Confirm Rejection'),
+            child: Text(context.l10n.munDetailRejectConfirm),
           ),
         ],
       ),
@@ -322,11 +369,11 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
         _loadAudits();
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(backgroundColor: Color(0xFFDC2626), content: Text('Incident rejected.')),
+          SnackBar(backgroundColor: const Color(0xFFDC2626), content: Text(context.l10n.munDetailRejectedSuccess)),
         );
       } catch (e) {
         setState(() => _isSaving = false);
-        _showErrorDialog('Rejection Failed', e.toString());
+        _showErrorDialog(context.l10n.munDetailRejectionFailed, e.toString());
       }
     }
   }
@@ -339,7 +386,7 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
         title: Text(title, style: const TextStyle(color: Colors.red, fontSize: 14)),
         content: Text(message, style: const TextStyle(fontSize: 12)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.l10n.commonOk)),
         ],
       ),
     );
@@ -372,26 +419,33 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          backgroundColor: Color(0xFF16A34A),
-          content: Text('Ticket workflow updates saved successfully.'),
+        SnackBar(
+          backgroundColor: const Color(0xFF16A34A),
+          content: Text(context.l10n.munDetailWorkflowSaved),
         ),
       );
     } catch (e) {
       setState(() {
         _isSaving = false;
       });
-      _showErrorDialog('Workflow Update Failed', e.toString());
+      _showErrorDialog(context.l10n.munDetailWorkflowFailed, e.toString());
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final dateFormat = DateFormat('yyyy-MM-dd HH:mm');
+    final dateFormat = DateFormat(
+      'yyyy-MM-dd HH:mm',
+      DomainL10n.safeDateFormatLocale(context),
+    );
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_incident != null ? 'Ticket: ${_incident!.id}' : 'Incident Triage'),
+        title: Text(
+          _incident != null
+              ? context.l10n.citizenDetailTicketTitle(_incident!.id)
+              : context.l10n.munDetailTriageTitle,
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -404,7 +458,7 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
           : _errorMessage != null
               ? Center(child: Text(_errorMessage!, style: const TextStyle(color: Colors.red)))
               : _incident == null
-                  ? const Center(child: Text('Incident not found'))
+                  ? Center(child: Text(context.l10n.citizenDetailNotFound))
                   : SingleChildScrollView(
                       padding: const EdgeInsets.all(16),
                       child: Column(
@@ -430,14 +484,14 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(color: const Color(0xFFC084FC)),
                                     ),
-                                    child: const Row(
+                                    child: Row(
                                       children: [
-                                        Icon(Icons.warning_amber_rounded, size: 18, color: Color(0xFF7E22CE)),
-                                        SizedBox(width: 8),
+                                        const Icon(Icons.warning_amber_rounded, size: 18, color: Color(0xFF7E22CE)),
+                                        const SizedBox(width: 8),
                                         Expanded(
                                           child: Text(
-                                            'SIMULATED DEMO INCIDENT: Pre-seeded demonstration record. Coordinates and reports do not represent a genuine physical event.',
-                                            style: TextStyle(fontSize: 11, color: Color(0xFF6B21A8), fontWeight: FontWeight.w600),
+                                            context.l10n.munDetailSimulatedBanner,
+                                            style: const TextStyle(fontSize: 11, color: Color(0xFF6B21A8), fontWeight: FontWeight.w600),
                                           ),
                                         ),
                                       ],
@@ -467,12 +521,19 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                 ),
                                 const SizedBox(height: 10),
                                 Text(
-                                  IncidentConstants.formatCategory(_incident!.category),
+                                  DomainL10n.incidentCategoryLabel(
+                                    _incident!.category,
+                                    context.l10n,
+                                  ),
                                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
-                                  'Reported by ${_incident!.reporterName ?? 'Citizen Anonymous'} (${_incident!.source}) • ${dateFormat.format(_incident!.createdAt.toLocal())}',
+                                  context.l10n.munDetailReportedByMeta(
+                                    _incident!.reporterName ?? context.l10n.citizenAnonymous,
+                                    _incident!.source,
+                                    dateFormat.format(_incident!.createdAt.toLocal()),
+                                  ),
                                   style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                                 ),
                               ],
@@ -493,9 +554,9 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
-                                  'HAZARD REPORT DETAILS',
-                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                                Text(
+                                  context.l10n.munDetailHazardDetailsHeading,
+                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
                                 ),
                                 const SizedBox(height: 8),
                                 Text(
@@ -508,7 +569,7 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                     const Icon(Icons.place, size: 16, color: Color(0xFF0891B2)),
                                     const SizedBox(width: 4),
                                     Text(
-                                      'Location: ${_incident!.formattedLocation}',
+                                      context.l10n.munDetailLocationLabel(_incident!.formattedLocation),
                                       style: TextStyle(
                                         fontFamily: 'monospace',
                                         fontSize: 12,
@@ -539,21 +600,21 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    const Text(
-                                      'PHOTOGRAPHIC EVIDENCE',
-                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                                    Text(
+                                      context.l10n.citizenDetailEvidenceTitle,
+                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
                                     ),
                                     Text(
-                                      '${_incident!.photos.length} attached',
+                                      context.l10n.munDetailPhotosAttachedCount(_incident!.photos.length),
                                       style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                                     ),
                                   ],
                                 ),
                                 const SizedBox(height: 12),
                                 if (_incident!.photos.isEmpty)
-                                  const Text(
-                                    'No photographic evidence attached to this incident.',
-                                    style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8), fontStyle: FontStyle.italic),
+                                  Text(
+                                    context.l10n.munDetailNoPhotos,
+                                    style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8), fontStyle: FontStyle.italic),
                                   )
                                 else
                                   SizedBox(
@@ -562,7 +623,6 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                       scrollDirection: Axis.horizontal,
                                       itemCount: _incident!.photos.length,
                                       itemBuilder: (ctx, idx) {
-                                        final photoUrl = ApiConfig.resolvePhotoUrl(_incident!.photos[idx]);
                                         return Container(
                                           width: 140,
                                           margin: const EdgeInsets.only(right: 12),
@@ -572,24 +632,10 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                             border: Border.all(color: const Color(0xFF06B6D4)),
                                           ),
                                           clipBehavior: Clip.antiAlias,
-                                          child: Image.network(
-                                            photoUrl,
+                                          child: AuthenticatedNetworkImage(
+                                            photoPath: _incident!.photos[idx],
                                             fit: BoxFit.cover,
-                                            errorBuilder: (context, error, stackTrace) {
-                                              return Center(
-                                                child: Column(
-                                                  mainAxisAlignment: MainAxisAlignment.center,
-                                                  children: [
-                                                    const Icon(Icons.broken_image, color: Colors.white60, size: 28),
-                                                    const SizedBox(height: 4),
-                                                    Text(
-                                                      'Evidence ${idx + 1}',
-                                                      style: const TextStyle(fontSize: 10, color: Colors.white70),
-                                                    ),
-                                                  ],
-                                                ),
-                                              );
-                                            },
+                                            apiClient: _apiClient,
                                           ),
                                         );
                                       },
@@ -625,7 +671,12 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                       ),
                                       const SizedBox(width: 8),
                                       Text(
-                                        'TERMINAL STATE: ${_incident!.status}',
+                                        context.l10n.munDetailTerminalBanner(
+                                          DomainL10n.incidentStatusLabel(
+                                            _incident!.status,
+                                            context.l10n,
+                                          ),
+                                        ),
                                         style: TextStyle(
                                           fontWeight: FontWeight.bold,
                                           fontSize: 13,
@@ -637,8 +688,10 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                   const SizedBox(height: 6),
                                   Text(
                                     _incident!.status == 'RESOLVED'
-                                        ? 'This incident has been fully resolved and closed. Further triage transitions and field assignments are locked.'
-                                        : 'This incident was rejected. Rejection Reason: ${_incident!.rejectionReason ?? "No reason recorded."}',
+                                        ? context.l10n.munDetailTerminalResolvedDesc
+                                        : context.l10n.munDetailTerminalRejectedDesc(
+                                            _incident!.rejectionReason ?? context.l10n.munDetailNoReasonRecorded,
+                                          ),
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: _incident!.status == 'RESOLVED' ? const Color(0xFF166534) : const Color(0xFF991B1B),
@@ -669,13 +722,13 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Row(
+                                Row(
                                   children: [
-                                    Icon(Icons.engineering_outlined, size: 18, color: Color(0xFF4F46E5)),
-                                    SizedBox(width: 8),
+                                    const Icon(Icons.engineering_outlined, size: 18, color: Color(0xFF4F46E5)),
+                                    const SizedBox(width: 8),
                                     Text(
-                                      'MUNICIPAL TRIAGE & ACTIONS',
-                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1E1B4B)),
+                                      context.l10n.munDetailActionsHeading,
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1E1B4B)),
                                     ),
                                   ],
                                 ),
@@ -694,14 +747,14 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        const Text(
-                                          'INCIDENT VERIFICATION',
-                                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF6B21A8)),
+                                        Text(
+                                          context.l10n.munDetailVerificationHeading,
+                                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF6B21A8)),
                                         ),
                                         const SizedBox(height: 4),
-                                        const Text(
-                                          'Confirm this citizen report represents a valid municipal drainage hazard before assigning field crews.',
-                                          style: TextStyle(fontSize: 11, color: Color(0xFF4B5563)),
+                                        Text(
+                                          context.l10n.munDetailVerificationDesc,
+                                          style: const TextStyle(fontSize: 11, color: Color(0xFF4B5563)),
                                         ),
                                         const SizedBox(height: 10),
                                         SizedBox(
@@ -712,7 +765,7 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                             ),
                                             onPressed: _isSaving ? null : _verifyIncident,
                                             icon: const Icon(Icons.verified_outlined, size: 16),
-                                            label: const Text('VERIFY INCIDENT TICKET'),
+                                            label: Text(context.l10n.munDetailVerifyButton),
                                           ),
                                         ),
                                       ],
@@ -732,7 +785,9 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                         const Icon(Icons.verified, size: 16, color: Color(0xFF7E22CE)),
                                         const SizedBox(width: 6),
                                         Text(
-                                          'Verified at ${dateFormat.format(_incident!.verifiedAt!.toLocal())}',
+                                          context.l10n.munDetailVerifiedAt(
+                                            dateFormat.format(_incident!.verifiedAt!.toLocal()),
+                                          ),
                                           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF6B21A8)),
                                         ),
                                       ],
@@ -742,9 +797,9 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                 ],
 
                                 // Section 2: Field Crew Assignment
-                                const Text(
-                                  'FIELD CREW ASSIGNMENT',
-                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                                Text(
+                                  context.l10n.munDetailAssignmentHeading,
+                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
                                 ),
                                 const SizedBox(height: 6),
 
@@ -756,14 +811,14 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                     borderRadius: BorderRadius.circular(6),
                                     border: Border.all(color: const Color(0xFFD8B4FE)),
                                   ),
-                                  child: const Row(
+                                  child: Row(
                                     children: [
-                                      Icon(Icons.info_outline, size: 14, color: Color(0xFF7E22CE)),
-                                      SizedBox(width: 6),
+                                      const Icon(Icons.info_outline, size: 14, color: Color(0xFF7E22CE)),
+                                      const SizedBox(width: 6),
                                       Expanded(
                                         child: Text(
-                                          'Notice: Registered field response crews are demonstration units for operational modeling.',
-                                          style: TextStyle(fontSize: 10, color: Color(0xFF6B21A8), fontWeight: FontWeight.w500),
+                                          context.l10n.munDetailCrewDemoNotice,
+                                          style: const TextStyle(fontSize: 10, color: Color(0xFF6B21A8), fontWeight: FontWeight.w500),
                                         ),
                                       ),
                                     ],
@@ -787,7 +842,7 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                             const SizedBox(width: 8),
                                             Expanded(
                                               child: Text(
-                                                'Assigned Crew: ${_incident!.assignedTo}',
+                                                context.l10n.munDetailAssignedCrew(_incident!.assignedTo ?? ''),
                                                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF15803D)),
                                               ),
                                             ),
@@ -812,7 +867,7 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                                           final selected = await showDialog<String>(
                                                             context: context,
                                                             builder: (ctx) => SimpleDialog(
-                                                              title: const Text('Select Target Crew', style: TextStyle(fontSize: 14)),
+                                                              title: Text(context.l10n.munDetailSelectTargetCrew, style: const TextStyle(fontSize: 14)),
                                                               children: availableTeams
                                                                   .where((t) => t != _incident!.assignedTo)
                                                                   .map((t) => SimpleDialogOption(
@@ -826,7 +881,7 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                                             _promptReassign(selected);
                                                           }
                                                         },
-                                                  child: const Text('Reassign Crew', style: TextStyle(fontSize: 12)),
+                                                  child: Text(context.l10n.munDetailReassignCrewBtn, style: const TextStyle(fontSize: 12)),
                                                 ),
                                               ),
                                               const SizedBox(width: 8),
@@ -837,7 +892,7 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                                     side: const BorderSide(color: Color(0xFFFCD34D)),
                                                   ),
                                                   onPressed: _isSaving ? null : _promptUnassign,
-                                                  child: const Text('Unassign Crew', style: TextStyle(fontSize: 12)),
+                                                  child: Text(context.l10n.munDetailUnassignCrewBtn, style: const TextStyle(fontSize: 12)),
                                                 ),
                                               ),
                                             ],
@@ -850,18 +905,24 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                 ] else if (_incident!.status != 'RESOLVED' && _incident!.status != 'REJECTED') ...[
                                   DropdownButtonFormField<String>(
                                     initialValue: _selectedAssignedTeam,
-                                    decoration: const InputDecoration(
-                                      hintText: 'Select authoritative field crew...',
+                                    isExpanded: true,
+                                    decoration: InputDecoration(
+                                      hintText: context.l10n.munDetailSelectCrewHint,
                                     ),
                                     items: [
-                                      const DropdownMenuItem<String>(
+                                      DropdownMenuItem<String>(
                                         value: null,
-                                        child: Text('-- Select Crew --', style: TextStyle(fontSize: 13, color: Colors.grey)),
+                                        child: Text(context.l10n.munDetailSelectCrewPlaceholder, style: const TextStyle(fontSize: 13, color: Colors.grey)),
                                       ),
                                       if (_fieldTeams.isNotEmpty)
                                         ..._fieldTeams.map((t) => DropdownMenuItem(
                                               value: t.name,
-                                              child: Text('${t.name} (${t.zone})', style: const TextStyle(fontSize: 12)),
+                                              child: Text(
+                                                '${t.name} (${t.zone})',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(fontSize: 12),
+                                              ),
                                             ))
                                       else
                                         ...IncidentConstants.fieldTeams.map((team) => DropdownMenuItem(
@@ -884,7 +945,7 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                           ? null
                                           : () => _assignCrew(_selectedAssignedTeam!),
                                       icon: const Icon(Icons.person_add_outlined, size: 16),
-                                      label: const Text('ASSIGN SELECTED CREW'),
+                                      label: Text(context.l10n.munDetailAssignCrewBtn),
                                     ),
                                   ),
                                   const SizedBox(height: 16),
@@ -892,22 +953,25 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
 
                                 // Section 3: General State Machine & Notes (if not terminal)
                                 if (_incident!.status != 'RESOLVED' && _incident!.status != 'REJECTED') ...[
-                                  const Text(
-                                    'LIFECYCLE STATUS TRANSITION',
-                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                                  Text(
+                                    context.l10n.munDetailLifecycleHeading,
+                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
                                   ),
                                   const SizedBox(height: 6),
                                   DropdownButtonFormField<String>(
                                     initialValue: _selectedNextStatus,
-                                    decoration: const InputDecoration(
-                                      helperText: 'State machine: REPORTED ➔ VERIFIED ➔ ASSIGNED ➔ INVESTIGATING ➔ RESOLVED',
+                                    decoration: InputDecoration(
+                                      helperText: context.l10n.munDetailStateMachineHelper,
                                       helperMaxLines: 2,
                                     ),
                                     items: IncidentConstants.getAllowedNextStatuses(_incident!.status).map((st) {
+                                      final statusLabel = DomainL10n.incidentStatusLabel(st, context.l10n);
                                       return DropdownMenuItem(
                                         value: st,
                                         child: Text(
-                                          st == _incident!.status ? '$st (Current)' : '→ Transition to $st',
+                                          st == _incident!.status
+                                              ? context.l10n.munDetailStatusCurrent(statusLabel)
+                                              : context.l10n.munDetailStatusTransition(statusLabel),
                                           style: TextStyle(
                                             fontSize: 13,
                                             fontWeight: st == _incident!.status ? FontWeight.bold : FontWeight.normal,
@@ -922,16 +986,16 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                   const SizedBox(height: 16),
 
                                   // Municipal Dispatch Notes
-                                  const Text(
-                                    'MUNICIPAL DISPATCH & INVESTIGATION NOTES',
-                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                                  Text(
+                                    context.l10n.munDetailDispatchNotesHeading,
+                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
                                   ),
                                   const SizedBox(height: 6),
                                   TextFormField(
                                     controller: _notesController,
                                     maxLines: 3,
-                                    decoration: const InputDecoration(
-                                      hintText: 'Log equipment dispatched, suction pump deployment, on-site findings, or resolution summary...',
+                                    decoration: InputDecoration(
+                                      hintText: context.l10n.munDetailDispatchNotesHint,
                                     ),
                                     style: const TextStyle(fontSize: 12),
                                   ),
@@ -949,7 +1013,7 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                           ),
                                           onPressed: _isSaving ? null : _saveWorkflowUpdates,
                                           icon: const Icon(Icons.save_outlined, size: 16),
-                                          label: Text(_isSaving ? 'SAVING...' : 'SAVE UPDATES'),
+                                          label: Text(_isSaving ? context.l10n.munDetailSaving : context.l10n.munDetailSaveUpdates),
                                         ),
                                       ),
                                       const SizedBox(width: 8),
@@ -962,7 +1026,7 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                           ),
                                           onPressed: _isSaving ? null : _promptReject,
                                           icon: const Icon(Icons.cancel_outlined, size: 16),
-                                          label: const Text('REJECT'),
+                                          label: Text(context.l10n.munDetailRejectBtn),
                                         ),
                                       ),
                                     ],
@@ -974,9 +1038,9 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
-                                      const Text(
-                                        'INTERNAL STAFF NOTES',
-                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                                      Text(
+                                        context.l10n.munDetailInternalNotesHeading,
+                                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
                                       ),
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
@@ -985,9 +1049,9 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                           borderRadius: BorderRadius.circular(4),
                                           border: Border.all(color: const Color(0xFFF59E0B)),
                                         ),
-                                        child: const Text(
-                                          'CONFIDENTIAL STAFF ONLY',
-                                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFFB45309)),
+                                        child: Text(
+                                          context.l10n.munDetailConfidentialBadge,
+                                          style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFFB45309)),
                                         ),
                                       ),
                                     ],
@@ -1028,19 +1092,19 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    const Row(
+                                    Row(
                                       children: [
-                                        Icon(Icons.history_edu, size: 18, color: Color(0xFF0F172A)),
-                                        SizedBox(width: 8),
+                                        const Icon(Icons.history_edu, size: 18, color: Color(0xFF0F172A)),
+                                        const SizedBox(width: 8),
                                         Text(
-                                          'OPERATIONAL AUDIT TRAIL',
-                                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                                          context.l10n.munDetailAuditHeading,
+                                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
                                         ),
                                       ],
                                     ),
                                     IconButton(
                                       icon: const Icon(Icons.refresh, size: 18, color: Color(0xFF64748B)),
-                                      tooltip: 'Refresh Audit Trail',
+                                      tooltip: context.l10n.munDetailRefreshAuditTooltip,
                                       onPressed: _loadAudits,
                                     ),
                                   ],
@@ -1054,11 +1118,11 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                     ),
                                   )
                                 else if (_audits.isEmpty)
-                                  const Padding(
-                                    padding: EdgeInsets.all(8),
+                                  Padding(
+                                    padding: const EdgeInsets.all(8),
                                     child: Text(
-                                      'No audit records found for this incident.',
-                                      style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8), fontStyle: FontStyle.italic),
+                                      context.l10n.munDetailNoAudits,
+                                      style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8), fontStyle: FontStyle.italic),
                                     ),
                                   )
                                 else
@@ -1122,7 +1186,7 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                           ),
                                           const SizedBox(height: 4),
                                           Text(
-                                            'Actor: ${audit.actorId} (${audit.actorRole})',
+                                            context.l10n.munDetailAuditActor(audit.actorId, audit.actorRole),
                                             style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFF334155)),
                                           ),
                                           if (audit.changeSummary != null) ...[
@@ -1135,7 +1199,7 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
                                           if (audit.reason != null && audit.reason!.isNotEmpty) ...[
                                             const SizedBox(height: 2),
                                             Text(
-                                              'Reason: ${audit.reason}',
+                                              context.l10n.munDetailAuditReason(audit.reason ?? ''),
                                               style: const TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: Color(0xFF64748B)),
                                             ),
                                           ],
@@ -1154,3 +1218,6 @@ class _MunicipalIncidentDetailScreenState extends State<MunicipalIncidentDetailS
     );
   }
 }
+
+
+

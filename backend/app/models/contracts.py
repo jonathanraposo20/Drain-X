@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from enum import Enum
-from typing import Literal, Optional, Any
+from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
@@ -810,6 +810,7 @@ class IncidentUpdateContract(BaseModel):
     rejection_reason: Optional[str] = None
     verified_by: Optional[str] = None
     photos: Optional[list[str]] = None
+    expected_status: Optional[IncidentStatus] = None
 
 
 class IncidentResponseContract(BaseModel):
@@ -1240,4 +1241,30 @@ class IncidentStreamInitMessage(BaseModel):
     message: str = Field(default="Connected to DRAIN-X authoritative incident stream")
     max_queue_size: int = Field(default=100)
     heartbeat_interval_sec: float = Field(default=15.0)
+
+
+# =====================================================================
+# GIS-3: Spatial Filtering & Historical Incident Hotspots Contracts
+# =====================================================================
+
+class HotspotCellContract(BaseModel):
+    hotspot_id: str = Field(..., description="Stable grid cell identifier")
+    center_latitude: float = Field(..., ge=-90.0, le=90.0, description="Approximate grid cell center latitude")
+    center_longitude: float = Field(..., ge=-180.0, le=180.0, description="Approximate grid cell center longitude")
+    cell_size_meters: float = Field(..., gt=0.0, description="Aggregation grid cell size in meters")
+    incident_count: int = Field(..., ge=1, description="Number of verified/resolved real incidents in cell")
+    category_counts: Dict[str, int] = Field(default_factory=dict)
+    severity_counts: Dict[str, int] = Field(default_factory=dict)
+
+
+class HistoricalHotspotsResponseContract(BaseModel):
+    hotspots: List[HotspotCellContract] = Field(default_factory=list)
+    total_matching_incidents: int = Field(default=0, ge=0)
+    cell_size_meters: float = Field(..., gt=0.0)
+    min_count: int = Field(..., ge=1)
+    period_start: Optional[datetime] = None
+    period_end: Optional[datetime] = None
+    aggregation_note: str = Field(
+        default="Aggregated from verified/resolved non-demo historical incidents only; does not represent a flood-risk prediction."
+    )
 

@@ -1,22 +1,35 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/auth/auth_service.dart';
+import '../../core/localization/locale_controller.dart';
 import '../../core/network/api_client.dart';
+import '../../core/network/dashboard_realtime_sync.dart';
+import '../../core/network/incident_stream_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/incident.dart';
+import '../../models/incident_stream_event.dart';
 import '../../widgets/incident_card.dart';
 import '../../widgets/empty_state_view.dart';
+import '../../widgets/language_selector_button.dart';
 import '../auth/welcome_screen.dart';
+import 'citizen_alerts_screen.dart';
 import 'citizen_report_screen.dart';
 import 'citizen_report_detail_screen.dart';
 
 class CitizenDashboardScreen extends StatefulWidget {
   final String reporterName;
   final ApiClient? apiClient;
+  final AuthService? authService;
+  final IncidentStreamService? streamService;
+  final Duration pollingInterval;
 
   const CitizenDashboardScreen({
     super.key,
     required this.reporterName,
     this.apiClient,
+    this.authService,
+    this.streamService,
+    this.pollingInterval = const Duration(seconds: 30),
   });
 
   @override
@@ -25,42 +38,96 @@ class CitizenDashboardScreen extends StatefulWidget {
 
 class _CitizenDashboardScreenState extends State<CitizenDashboardScreen> {
   late final ApiClient _apiClient;
+  late final AuthService _authService;
+  late final DashboardRealtimeCoordinator _realtime;
   List<Incident> _incidents = [];
   bool _isLoading = true;
   String? _errorMessage;
   String _activeFilter = 'ALL'; // 'ALL', 'ACTIVE', 'RESOLVED', 'MINE'
   final TextEditingController _searchController = TextEditingController();
+  bool _fetchInFlight = false;
+  final Map<String, Incident> _liveUpdatesDuringFetch = <String, Incident>{};
 
   @override
   void initState() {
     super.initState();
     _apiClient = widget.apiClient ?? ApiClient();
-    _fetchIncidents();
+    _authService = widget.authService ?? AuthService();
+    _realtime = DashboardRealtimeCoordinator(
+      streamService: widget.streamService,
+      pollingInterval: widget.pollingInterval,
+      onRefresh: () => _fetchIncidents(silent: true),
+      onEvent: _handleStreamEvent,
+      isMounted: () => mounted,
+      isDemoMode: () => _authService.isDemo,
+    );
+    unawaited(_initializeDataAndRealtime());
+  }
+
+  Future<void> _initializeDataAndRealtime() async {
+    await _fetchIncidents();
+    if (!mounted) return;
+    _realtime.start();
   }
 
   @override
   void dispose() {
+    unawaited(_realtime.dispose());
     _searchController.dispose();
     super.dispose();
   }
 
-  Future<void> _fetchIncidents() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+  void _handleStreamEvent(IncidentStreamEvent event) {
+    if (!mounted || !event.eventType.isIncidentLifecycle) return;
+    final incoming = event.incident;
+    if (incoming != null) {
+      if (_fetchInFlight) {
+        _liveUpdatesDuringFetch[incoming.id] = incoming;
+      }
+      setState(() {
+        _incidents = DashboardRealtimeCoordinator.upsertIncident(
+          _incidents,
+          incoming,
+        );
+      });
+    } else if (event.incidentId != null) {
+      unawaited(_fetchIncidents(silent: true));
+    }
+  }
+
+  Future<void> _fetchIncidents({bool silent = false}) async {
+    if (_fetchInFlight && silent) return;
+    _fetchInFlight = true;
+    _liveUpdatesDuringFetch.clear();
+
+    if (!silent) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
 
     try {
       final incidents = await _apiClient.getIncidents();
+      if (!mounted) return;
+      final reconciled = DashboardRealtimeCoordinator.reconcileRestSnapshot(
+        incidents,
+        _liveUpdatesDuringFetch,
+      );
       setState(() {
-        _incidents = incidents;
+        _incidents = reconciled;
         _isLoading = false;
+        _errorMessage = null;
       });
     } catch (e) {
+      if (!mounted || silent) return;
       setState(() {
         _errorMessage = e.toString();
         _isLoading = false;
       });
+    } finally {
+      _fetchInFlight = false;
+      _liveUpdatesDuringFetch.clear();
     }
   }
 
@@ -110,71 +177,73 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen> {
   }
 
   Widget _buildEmptyState() {
+    final l10n = context.l10n;
     if (_searchController.text.trim().isNotEmpty) {
       return EmptyStateView(
         icon: Icons.search_off_rounded,
-        title: 'No Matching Reports',
-        description: 'No drainage hazard reports match "${_searchController.text.trim()}". Check your incident reference ID or search term.',
+        title: l10n.citizenEmptySearchTitle,
+        description: l10n.citizenEmptySearchDesc(_searchController.text.trim()),
       );
     }
     if (_activeFilter == 'MINE') {
       if (_isAnonymousUser) {
-        return const EmptyStateView(
+        return EmptyStateView(
           icon: Icons.lock_outline_rounded,
-          title: 'Anonymous Reports Are Unlinked',
-          description: 'To protect civic privacy, anonymous incident reports are not attached to a personal account. If you submitted an anonymous report, please search for its tracking reference (e.g. INC-XXXXXXXX) in the search bar above.',
+          title: l10n.citizenEmptyAnonTitle,
+          description: l10n.citizenEmptyAnonDesc,
         );
       }
       return EmptyStateView(
         icon: Icons.assignment_outlined,
-        title: 'No Submissions Found',
-        description: 'You have not submitted any incidents under the name "${widget.reporterName}". You can report a new drainage hazard using the button below.',
+        title: l10n.citizenEmptyMineTitle,
+        description: l10n.citizenEmptyMineDesc(widget.reporterName),
       );
     }
     if (_activeFilter == 'ACTIVE') {
-      return const EmptyStateView(
+      return EmptyStateView(
         icon: Icons.check_circle_outline,
-        title: 'No Active Hazards',
-        description: 'There are currently no active drainage blockage or flood hazard incidents reported in the basin.',
+        title: l10n.citizenEmptyActiveTitle,
+        description: l10n.citizenEmptyActiveDesc,
       );
     }
     if (_activeFilter == 'RESOLVED') {
-      return const EmptyStateView(
+      return EmptyStateView(
         icon: Icons.task_alt_rounded,
-        title: 'No Resolved Incidents',
-        description: 'No incidents have been marked as resolved yet in this reporting cycle.',
+        title: l10n.citizenEmptyResolvedTitle,
+        description: l10n.citizenEmptyResolvedDesc,
       );
     }
-    return const EmptyStateView(
+    return EmptyStateView(
       icon: Icons.check_circle_outline,
-      title: 'No Incidents in System',
-      description: 'All municipal drainage conduits and culverts are operating within normal capacity.',
+      title: l10n.citizenEmptyAllTitle,
+      description: l10n.citizenEmptyAllDesc,
     );
   }
 
   void _showLogoutDialog() {
+    final l10n = context.l10n;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Confirm Citizen Logout'),
-        content: const Text('Are you sure you want to end your active reporting session?'),
+        title: Text(l10n.citizenLogoutTitle),
+        content: Text(l10n.citizenLogoutContent),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
             onPressed: () {
               Navigator.pop(ctx);
-              AuthService().logout();
+              _authService.logout();
               Navigator.pushAndRemoveUntil(
                 context,
                 MaterialPageRoute(builder: (_) => const WelcomeScreen()),
                 (route) => false,
               );
             },
-            child: const Text('Logout'),
+            child: Text(l10n.citizenLogoutButton),
           ),
         ],
       ),
@@ -196,20 +265,34 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen> {
     final crewDisplay = hasData ? '$assignedCrewCount' : (_isLoading ? '...' : '--');
     final resolvedDisplay = hasData ? '$resolvedCount' : (_isLoading ? '...' : '--');
 
+    final l10n = context.l10n;
     final filteredIncidents = _getFilteredIncidents();
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('DRAIN-X Citizen Portal'),
+        title: Text(l10n.citizenPortalTitle),
         actions: [
+          const LanguageSelectorButton(),
+          IconButton(
+            icon: const Icon(Icons.notifications_active_outlined),
+            tooltip: l10n.citizenAlertsTooltip,
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => CitizenAlertsScreen(apiClient: _apiClient),
+                ),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh Reports',
+            tooltip: l10n.citizenRefreshReportsTooltip,
             onPressed: _fetchIncidents,
           ),
           IconButton(
             icon: const Icon(Icons.logout),
-            tooltip: 'Logout',
+            tooltip: l10n.citizenLogoutButton,
             onPressed: _showLogoutDialog,
           ),
         ],
@@ -217,7 +300,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen> {
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: const Color(0xFF0284C7),
         icon: const Icon(Icons.add_a_photo_rounded, color: Colors.white),
-        label: const Text('Report Hazard', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+        label: Text(l10n.citizenReportHazardFab, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
         onPressed: () async {
           final created = await Navigator.push<bool>(
             context,
@@ -259,7 +342,11 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Welcome, ${widget.reporterName.isEmpty ? 'Citizen' : widget.reporterName}',
+                                l10n.citizenWelcomeUser(
+                                  widget.reporterName.isEmpty
+                                      ? l10n.citizenDefaultRoleLabel
+                                      : widget.reporterName,
+                                ),
                                 style: const TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
@@ -267,9 +354,9 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen> {
                                 ),
                               ),
                               const SizedBox(height: 2),
-                              const Text(
-                                'Panaji Municipal Basin • Citizen Flood Sentinel',
-                                style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+                              Text(
+                                l10n.citizenBasinSubtitle,
+                                style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
                               ),
                             ],
                           ),
@@ -281,12 +368,12 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen> {
                             borderRadius: BorderRadius.circular(6),
                             border: Border.all(color: const Color(0xFF334155)),
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.shield_outlined, size: 14, color: Color(0xFF38BDF8)),
-                              SizedBox(width: 4),
-                              Text('LIVE SENTINEL', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF38BDF8))),
+                              const Icon(Icons.shield_outlined, size: 14, color: Color(0xFF38BDF8)),
+                              const SizedBox(width: 4),
+                              Text(l10n.citizenLiveSentinelBadge, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF38BDF8))),
                             ],
                           ),
                         ),
@@ -308,7 +395,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('ACTIVE HAZARDS', style: TextStyle(fontSize: 10, color: Color(0xFF94A3B8), fontWeight: FontWeight.w600)),
+                                Text(l10n.citizenKpiActiveHazards, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8), fontWeight: FontWeight.w600)),
                                 const SizedBox(height: 4),
                                 Text(
                                   activeDisplay,
@@ -330,7 +417,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('CREW ASSIGNED', style: TextStyle(fontSize: 10, color: Color(0xFF94A3B8), fontWeight: FontWeight.w600)),
+                                Text(l10n.citizenKpiCrewAssigned, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8), fontWeight: FontWeight.w600)),
                                 const SizedBox(height: 4),
                                 Text(
                                   crewDisplay,
@@ -352,7 +439,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('RESOLVED', style: TextStyle(fontSize: 10, color: Color(0xFF94A3B8), fontWeight: FontWeight.w600)),
+                                Text(l10n.citizenKpiResolved, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8), fontWeight: FontWeight.w600)),
                                 const SizedBox(height: 4),
                                 Text(
                                   resolvedDisplay,
@@ -383,7 +470,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Sync warning: ${_errorMessage!}. Showing cached data.',
+                          l10n.citizenSyncWarningCached(_errorMessage!),
                           style: const TextStyle(fontSize: 11, color: Color(0xFF92400E)),
                         ),
                       ),
@@ -407,7 +494,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen> {
                       controller: _searchController,
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
-                        hintText: 'Search by ID (INC-XXXX) or description...',
+                        hintText: l10n.citizenSearchHint,
                         prefixIcon: const Icon(Icons.search, size: 20, color: Color(0xFF64748B)),
                         suffixIcon: _searchController.text.isNotEmpty
                             ? IconButton(
@@ -429,13 +516,13 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen> {
                       scrollDirection: Axis.horizontal,
                       child: Row(
                         children: [
-                          _buildFilterChip('ALL', hasData ? 'All Reports (${_incidents.length})' : 'All Reports'),
+                          _buildFilterChip('ALL', hasData ? l10n.citizenFilterAllReportsCount(_incidents.length) : l10n.citizenFilterAllReports),
                           const SizedBox(width: 6),
-                          _buildFilterChip('ACTIVE', hasData ? 'Active Hazards ($activeCount)' : 'Active Hazards'),
+                          _buildFilterChip('ACTIVE', hasData ? l10n.citizenFilterActiveHazardsCount(activeCount) : l10n.citizenFilterActiveHazards),
                           const SizedBox(width: 6),
-                          _buildFilterChip('RESOLVED', hasData ? 'Resolved ($resolvedCount)' : 'Resolved'),
+                          _buildFilterChip('RESOLVED', hasData ? l10n.citizenFilterResolvedCount(resolvedCount) : l10n.citizenFilterResolved),
                           const SizedBox(width: 6),
-                          _buildFilterChip('MINE', 'My Submissions'),
+                          _buildFilterChip('MINE', l10n.citizenFilterMySubmissions),
                         ],
                       ),
                     ),
@@ -451,17 +538,19 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'INCIDENT LOG & FEED',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF475569),
-                        letterSpacing: 0.5,
+                    Expanded(
+                      child: Text(
+                        l10n.citizenFeedHeader,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF475569),
+                          letterSpacing: 0.5,
+                        ),
                       ),
                     ),
                     Text(
-                      '${filteredIncidents.length} shown',
+                      l10n.citizenFeedShownCount(filteredIncidents.length),
                       style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w500),
                     ),
                   ],
@@ -499,7 +588,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen> {
                         ElevatedButton.icon(
                           icon: const Icon(Icons.refresh, size: 16),
                           onPressed: _fetchIncidents,
-                          label: const Text('Retry Connection'),
+                          label: Text(l10n.citizenRetryConnection),
                         ),
                       ],
                     ),
@@ -520,7 +609,12 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen> {
                         await Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => CitizenReportDetailScreen(incidentId: item.id),
+                            builder: (_) => CitizenReportDetailScreen(
+                              incidentId: item.id,
+                              apiClient: _apiClient,
+                              authService: _authService,
+                              streamService: _realtime.streamService,
+                            ),
                           ),
                         );
                         _fetchIncidents();

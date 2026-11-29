@@ -1,6 +1,8 @@
 import asyncio
+import json
 import os
 import re
+import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -29,6 +31,7 @@ from app.services.persistence_repository import (
 logger = logging.getLogger("drainx.incidents")
 
 from app.core.config import settings
+from app.api.v1.gis import validate_bounding_box
 from app.core.security import get_current_user_claims, get_optional_user_claims, require_roles, verify_supabase_jwt
 from app.services.rate_limiter import check_rate_limit, check_rate_limit_async, RateLimitAction
 from app.services.incident_stream_manager import incident_stream_manager
@@ -270,20 +273,49 @@ def get_incidents(
     source: Optional[IncidentSource] = Query(None, description="Filter by reporting source"),
     assigned_to: Optional[str] = Query(None, description="Filter by assigned crew or UNASSIGNED/ASSIGNED"),
     search: Optional[str] = Query(None, description="Search term for ID, description, or crew"),
+    min_lat: Optional[float] = Query(None, description="Optional minimum latitude bound"),
+    max_lat: Optional[float] = Query(None, description="Optional maximum latitude bound"),
+    min_lng: Optional[float] = Query(None, description="Optional minimum longitude bound"),
+    max_lng: Optional[float] = Query(None, description="Optional maximum longitude bound"),
     limit: Optional[int] = Query(None, ge=1, le=200, description="Optional page limit"),
     offset: int = Query(0, ge=0, description="Optional page offset"),
     claims: Optional[Dict[str, Any]] = Depends(get_optional_user_claims),
 ) -> list[IncidentResponseContract]:
     """
-    Retrieve all incidents, optionally filtered by status, category, severity, source, assignment, or search term.
+    Retrieve all incidents, optionally filtered by status, category, severity, source, assignment, bounding box, or search term.
     Returns incidents ordered chronologically (newest first).
     Applies privacy filtering to prevent leaking reporter names to unauthorized clients.
     Restricts search scope for public callers to prevent indirect data exposure or search oracles.
     """
+    bbox = validate_bounding_box(min_lat, max_lat, min_lng, max_lng)
+    b_min_lat, b_max_lat, b_min_lng, b_max_lng = bbox if bbox else (None, None, None, None)
+
     user_role = claims.get("extracted_role", "citizen") if claims else "citizen"
     is_staff = user_role in ["municipality", "admin", "service_role"] or (
         claims.get("is_dev_bypass") if claims else False
     )
+
+    if (
+        bbox is not None
+        and persistence_repo.is_configured
+        and not assigned_to
+        and not (search and search.strip())
+    ):
+        cloud_res = persistence_repo.query_incidents_filtered_sync(
+            status=status.value if status else None,
+            category=category.value if category else None,
+            severity=severity.value if severity else None,
+            source=source.value if source else None,
+            min_lat=b_min_lat,
+            max_lat=b_max_lat,
+            min_lng=b_min_lng,
+            max_lng=b_max_lng,
+            limit=limit if limit is not None else 200,
+            offset=offset,
+        )
+        if cloud_res is not None:
+            rows, _ = cloud_res
+            return [_filter_incident_for_role(IncidentResponseContract.model_validate(r), claims) for r in rows]
 
     raw_incidents = state_store.get_incidents(
         status=status,
@@ -292,6 +324,10 @@ def get_incidents(
         source=source,
         assigned_to=assigned_to,
         search=search,
+        min_lat=b_min_lat,
+        max_lat=b_max_lat,
+        min_lng=b_min_lng,
+        max_lng=b_max_lng,
         limit=limit,
         offset=offset,
         is_staff_search=is_staff,
@@ -322,29 +358,70 @@ def get_municipal_queue(
     search: Optional[str] = Query(None, description="Free-text search across ID, description, crew, notes"),
     start_date: Optional[datetime] = Query(None, description="Filter created on or after UTC datetime"),
     end_date: Optional[datetime] = Query(None, description="Filter created on or before UTC datetime"),
+    min_lat: Optional[float] = Query(None, description="Optional minimum latitude bound"),
+    max_lat: Optional[float] = Query(None, description="Optional maximum latitude bound"),
+    min_lng: Optional[float] = Query(None, description="Optional minimum longitude bound"),
+    max_lng: Optional[float] = Query(None, description="Optional maximum longitude bound"),
     limit: int = Query(50, ge=1, le=200, description="Items per page"),
     offset: int = Query(0, ge=0, description="Page offset"),
     claims: Dict[str, Any] = Depends(require_roles(["municipality", "admin", "service_role"])),
 ) -> MunicipalQueueResponseContract:
     """
     Operational queue for municipal dispatchers and supervisors.
-    Provides server-side filtering, searching, and pagination.
+    Provides server-side filtering, bounding-box filtering, searching, and pagination.
     Restricted strictly to municipality, admin, and service_role.
     Citizens and field workers are denied with 403 Forbidden.
     """
-    items, total_count = state_store.get_incidents_paginated(
-        status=status,
-        category=category,
-        severity=severity,
-        source=source,
-        assigned_to=assigned_to,
-        search=search,
-        start_date=start_date,
-        end_date=end_date,
-        limit=limit,
-        offset=offset,
-        is_staff_search=True,
-    )
+    bbox = validate_bounding_box(min_lat, max_lat, min_lng, max_lng)
+    b_min_lat, b_max_lat, b_min_lng, b_max_lng = bbox if bbox else (None, None, None, None)
+
+    items: list[IncidentResponseContract]
+    total_count: int
+    used_cloud = False
+
+    if (
+        bbox is not None
+        and persistence_repo.is_configured
+        and not assigned_to
+        and not (search and search.strip())
+    ):
+        cloud_res = persistence_repo.query_incidents_filtered_sync(
+            status=status.value if status else None,
+            category=category.value if category else None,
+            severity=severity.value if severity else None,
+            source=source.value if source else None,
+            min_lat=b_min_lat,
+            max_lat=b_max_lat,
+            min_lng=b_min_lng,
+            max_lng=b_max_lng,
+            start_date=start_date,
+            end_date=end_date,
+            limit=limit,
+            offset=offset,
+        )
+        if cloud_res is not None:
+            rows, total_count = cloud_res
+            items = [IncidentResponseContract.model_validate(r) for r in rows]
+            used_cloud = True
+
+    if not used_cloud:
+        items, total_count = state_store.get_incidents_paginated(
+            status=status,
+            category=category,
+            severity=severity,
+            source=source,
+            assigned_to=assigned_to,
+            search=search,
+            start_date=start_date,
+            end_date=end_date,
+            min_lat=b_min_lat,
+            max_lat=b_max_lat,
+            min_lng=b_min_lng,
+            max_lng=b_max_lng,
+            limit=limit,
+            offset=offset,
+            is_staff_search=True,
+        )
     filtered_items = [
         item.model_copy(
             update={
@@ -388,7 +465,7 @@ def create_incident(
         longitude=payload.longitude,
         severity=payload.severity,
         status=IncidentStatus.REPORTED,
-        source=payload.source,
+        source=IncidentSource.CITIZEN,
         reporter_name=payload.reporter_name or "Citizen Anonymous",
         photos=payload.photos,
     )
@@ -415,11 +492,11 @@ def create_incident(
 
 @router.get("/field-teams", response_model=list[FieldTeamContract])
 def get_field_teams(
-    claims: Optional[Dict[str, Any]] = Depends(get_optional_user_claims),
+    claims: Dict[str, Any] = Depends(require_roles(["municipality", "admin", "service_role"])),
 ) -> list[FieldTeamContract]:
     """
     Retrieve authoritative registered municipal field crews and response teams.
-    Open for municipal dispatchers, administrators, and field response crews.
+    Restricted to municipal dispatchers, administrators, and service-role callers.
     """
     return state_store.get_field_teams()
 
@@ -827,7 +904,11 @@ def _execute_duplicate_link_review(
         try:
             incident_stream_manager.broadcast_incident_event(
                 event_type=IncidentStreamEventType.DUPLICATE_REVIEWED,
-                incident_id=reviewed_link.primary_incident_id or reviewed_link.secondary_incident_id,
+                incident_id=(
+                    reviewed_link.primary_incident_id
+                    or reviewed_link.duplicate_incident_id
+                    or reviewed_link.incident_low_id
+                ),
                 action=f"DUPLICATE_{target_status}",
                 duplicate_link=reviewed_link,
                 reason=reason,
@@ -1523,10 +1604,26 @@ def trigger_incident_duplicate_scan(
         _raise_duplicate_http_error(exc)
 
 
+_PATCH_IDEMPOTENCY_LOCK = threading.Lock()
+_PATCH_IDEMPOTENCY_CACHE: Dict[Tuple[str, str, str], Tuple[str, IncidentResponseContract]] = {}
+_MAX_PATCH_IDEMPOTENCY_CACHE = 512
+_PATCH_IDEMPOTENCY_SCOPE = "PATCH_INCIDENT"
+
+
+def _compute_patch_fingerprint(payload: IncidentUpdateContract) -> str:
+    canonical = json.dumps(
+        payload.model_dump(mode="json", exclude_unset=True),
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 @router.patch("/{incident_id}", response_model=IncidentResponseContract)
 def update_incident(
     incident_id: str,
     payload: IncidentUpdateContract,
+    idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key"),
     claims: Dict[str, Any] = Depends(get_current_user_claims),
 ) -> IncidentResponseContract:
     """
@@ -1619,9 +1716,59 @@ def update_incident(
             detail="Resolved or rejected incidents cannot be modified.",
         )
 
-    try:
-        actor_id = claims.get("sub", "unknown") if claims else "unknown"
+    actor_id = claims.get("sub", "unknown") if claims else "unknown"
+    clean_idem_key = idempotency_key.strip() if idempotency_key else None
+    request_fingerprint = _compute_patch_fingerprint(payload) if clean_idem_key else None
 
+    if clean_idem_key:
+        if not re.fullmatch(r"[A-Za-z0-9._-]{8,64}", clean_idem_key):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid Idempotency-Key format. Must be 8-64 characters of [A-Za-z0-9._-].",
+            )
+        with _PATCH_IDEMPOTENCY_LOCK:
+            cached_entry = _PATCH_IDEMPOTENCY_CACHE.get((incident_id, actor_id, clean_idem_key))
+        if cached_entry is not None:
+            cached_fp, cached_inc = cached_entry
+            if cached_fp != request_fingerprint:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Idempotency-Key cannot be reused with a different request payload.",
+                )
+            return _filter_incident_for_role(cached_inc, claims)
+
+        if persistence_repo.is_configured:
+            db_record = persistence_repo.get_patch_idempotency_record_sync(
+                idempotency_key=clean_idem_key,
+                scope=_PATCH_IDEMPOTENCY_SCOPE,
+            )
+            if db_record is not None:
+                if db_record.get("actor_id") != actor_id or db_record.get("incident_id") != incident_id:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Idempotency-Key is already bound to another actor or incident.",
+                    )
+                if db_record.get("request_fingerprint") != request_fingerprint:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Idempotency-Key cannot be reused with a different request payload.",
+                    )
+                if db_record.get("status") == "COMPLETED" and isinstance(db_record.get("response_body"), dict):
+                    restored = IncidentResponseContract.model_validate(db_record["response_body"])
+                    with _PATCH_IDEMPOTENCY_LOCK:
+                        _PATCH_IDEMPOTENCY_CACHE[(incident_id, actor_id, clean_idem_key)] = (
+                            request_fingerprint or "",
+                            restored,
+                        )
+                    return _filter_incident_for_role(restored, claims)
+
+    if payload.expected_status is not None and existing.status != payload.expected_status:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Status conflict: expected '{payload.expected_status.value}', found '{existing.status.value}'.",
+        )
+
+    try:
         updated = state_store.update_incident(
             incident_id=incident_id,
             update=payload,
@@ -1634,6 +1781,24 @@ def update_incident(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Incident with ID '{incident_id}' not found",
             )
+
+        if clean_idem_key and request_fingerprint is not None:
+            with _PATCH_IDEMPOTENCY_LOCK:
+                if len(_PATCH_IDEMPOTENCY_CACHE) >= _MAX_PATCH_IDEMPOTENCY_CACHE:
+                    _PATCH_IDEMPOTENCY_CACHE.pop(next(iter(_PATCH_IDEMPOTENCY_CACHE)))
+                _PATCH_IDEMPOTENCY_CACHE[(incident_id, actor_id, clean_idem_key)] = (
+                    request_fingerprint,
+                    updated,
+                )
+            if persistence_repo.is_configured:
+                persistence_repo.save_patch_idempotency_record_sync(
+                    idempotency_key=clean_idem_key,
+                    scope=_PATCH_IDEMPOTENCY_SCOPE,
+                    actor_id=actor_id,
+                    incident_id=incident_id,
+                    request_fingerprint=request_fingerprint,
+                    response_body=updated.model_dump(mode="json"),
+                )
 
         try:
             event_type = (
@@ -1677,11 +1842,12 @@ def _resolve_photo_actor(claims: Optional[Dict[str, Any]]) -> Tuple[str, str]:
         return "citizen_anonymous", "citizen"
 
     actor_id = claims.get("sub") or claims.get("id") or "anonymous"
+    app_meta = claims.get("app_metadata")
+    app_role = app_meta.get("role") if isinstance(app_meta, dict) else None
     raw_role = (
         claims.get("extracted_role")
+        or app_role
         or claims.get("role")
-        or claims.get("user_metadata", {}).get("role")
-        or claims.get("app_metadata", {}).get("role")
         or ""
     ).strip().lower()
 

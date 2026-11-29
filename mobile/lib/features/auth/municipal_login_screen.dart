@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/auth/auth_service.dart';
+import '../../core/localization/locale_controller.dart';
 import '../../models/user_session.dart';
 import '../municipal/municipal_dashboard_screen.dart';
 
@@ -41,9 +42,10 @@ class _MunicipalLoginScreenState extends State<MunicipalLoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Municipal Demo Login'),
+        title: Text(l10n.municipalDemoAppBarTitle),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -63,18 +65,20 @@ class _MunicipalLoginScreenState extends State<MunicipalLoginScreen> {
                     child: const Icon(Icons.shield, size: 28, color: Color(0xFF4338CA)),
                   ),
                   const SizedBox(width: 12),
-                  const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Municipal Field Console',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-                      ),
-                      Text(
-                        'City Drainage Works & Dispatch Operations',
-                        style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-                      ),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.municipalDemoHeading,
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                        ),
+                        Text(
+                          l10n.municipalDemoSubheading,
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -89,15 +93,15 @@ class _MunicipalLoginScreenState extends State<MunicipalLoginScreen> {
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: const Color(0xFFBFDBFE)),
                 ),
-                child: const Row(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.lock_open, size: 16, color: Color(0xFF2563EB)),
-                    SizedBox(width: 8),
+                    const Icon(Icons.lock_open, size: 16, color: Color(0xFF2563EB)),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'DEMO MODE: Password authentication is disabled for evaluation. Selecting an officer role grants triage and ticket lifecycle transition authorization.',
-                        style: TextStyle(fontSize: 11, color: Color(0xFF1E40AF), height: 1.4),
+                        l10n.municipalDemoNotice,
+                        style: const TextStyle(fontSize: 11, color: Color(0xFF1E40AF), height: 1.4),
                       ),
                     ),
                   ],
@@ -106,9 +110,9 @@ class _MunicipalLoginScreenState extends State<MunicipalLoginScreen> {
 
               const SizedBox(height: 24),
 
-              const Text(
-                'FIELD OPERATOR / SUPERVISOR IDENTITY',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569), letterSpacing: 0.5),
+              Text(
+                l10n.municipalIdentityHeading,
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569), letterSpacing: 0.5),
               ),
               const SizedBox(height: 8),
 
@@ -164,7 +168,7 @@ class _MunicipalLoginScreenState extends State<MunicipalLoginScreen> {
                   ),
                   onPressed: _proceedToMunicipalDashboard,
                   icon: const Icon(Icons.admin_panel_settings_outlined),
-                  label: const Text('ENTER MUNICIPAL OPERATIONS'),
+                  label: Text(l10n.enterMunicipalOperations),
                 ),
               ),
             ],

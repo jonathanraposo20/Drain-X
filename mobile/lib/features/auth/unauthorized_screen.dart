@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/auth/auth_service.dart';
+import '../../core/localization/domain_l10n.dart';
+import '../../core/localization/locale_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/user_session.dart';
 import '../../app/routes.dart';
@@ -16,10 +18,11 @@ class UnauthorizedScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Scaffold(
       backgroundColor: const Color(0xFF0F172A),
       appBar: AppBar(
-        title: const Text('Access Denied'),
+        title: Text(l10n.accessDeniedTitle),
         backgroundColor: const Color(0xFF1E293B),
         automaticallyImplyLeading: false,
       ),
@@ -44,10 +47,10 @@ class UnauthorizedScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 24),
-              const Text(
-                'Role-Based Authorization Required',
+              Text(
+                l10n.roleAuthRequiredHeading,
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                   color: Colors.white,
@@ -66,16 +69,22 @@ class UnauthorizedScreen extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'Your Active Role:',
-                          style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                        ),
                         Text(
-                          userRole?.displayName ?? 'Unauthenticated / Guest',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF38BDF8),
+                          l10n.yourActiveRoleLabel,
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            userRole != null
+                                ? DomainL10n.roleDisplayName(userRole!, l10n)
+                                : l10n.roleGuest,
+                            textAlign: TextAlign.end,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF38BDF8),
+                            ),
                           ),
                         ),
                       ],
@@ -84,16 +93,22 @@ class UnauthorizedScreen extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'Required Role:',
-                          style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                        ),
                         Text(
-                          requiredRole?.displayName ?? 'Privileged Role',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFFF87171),
+                          l10n.requiredRoleLabel,
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            requiredRole != null
+                                ? DomainL10n.roleDisplayName(requiredRole!, l10n)
+                                : l10n.rolePrivileged,
+                            textAlign: TextAlign.end,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFFF87171),
+                            ),
                           ),
                         ),
                       ],
@@ -102,10 +117,10 @@ class UnauthorizedScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
-                'Anti-Privilege Escalation Notice:\nClient-side role spoofing and unauthorized parameter manipulation are rejected by backend security policies.',
+              Text(
+                l10n.antiPrivilegeEscalationNotice,
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 11,
                   color: Color(0xFF64748B),
                   height: 1.4,
@@ -127,9 +142,9 @@ class UnauthorizedScreen extends StatelessWidget {
                     );
                   },
                   icon: const Icon(Icons.logout, color: Color(0xFF0F172A)),
-                  label: const Text(
-                    'RETURN TO WELCOME PORTAL',
-                    style: TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.bold),
+                  label: Text(
+                    l10n.returnToWelcomePortal,
+                    style: const TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.bold),
                   ),
                 ),
               ),

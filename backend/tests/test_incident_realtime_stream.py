@@ -337,6 +337,124 @@ def test_stream_duplicate_events_restricted_to_municipality(client: TestClient):
                     assert citizen_pong["event_type"] == "PONG"
 
 
+def test_duplicate_review_endpoint_emits_duplicate_reviewed_and_isolates_broadcast_failure(
+    client: TestClient,
+    municipal_client: TestClient,
+):
+    """
+    Verify POST /municipal/duplicates/{link_id}/confirm and /dismiss:
+    - Emit DUPLICATE_REVIEWED with valid primary/duplicate incident IDs to municipality only.
+    - Keep broadcast failure non-fatal to the review transaction and audit trail.
+    """
+    from app.models.contracts import (
+        DuplicateConfidenceBand,
+        DuplicateLinkContract,
+        DuplicateLinkStatus,
+        IncidentCategory,
+        IncidentSeverity,
+        IncidentSource,
+    )
+
+    inc_a = IncidentResponseContract(
+        id="INC-DUP-A",
+        category=IncidentCategory.FLOODING,
+        description="Flooding near junction A",
+        latitude=15.4920,
+        longitude=73.8185,
+        severity=IncidentSeverity.HIGH,
+        status=IncidentStatus.REPORTED,
+        source=IncidentSource.CITIZEN,
+    )
+    inc_b = IncidentResponseContract(
+        id="INC-DUP-B",
+        category=IncidentCategory.FLOODING,
+        description="Flooding near junction A duplicate",
+        latitude=15.4921,
+        longitude=73.8186,
+        severity=IncidentSeverity.HIGH,
+        status=IncidentStatus.REPORTED,
+        source=IncidentSource.CITIZEN,
+    )
+    state_store.create_incident(inc_a)
+    state_store.create_incident(inc_b)
+
+    link_confirm = DuplicateLinkContract(
+        link_id="lnk_confirm_01",
+        incident_low_id="INC-DUP-A",
+        incident_high_id="INC-DUP-B",
+        link_status=DuplicateLinkStatus.SUSPECTED,
+        confidence_score=0.91,
+        confidence_band=DuplicateConfidenceBand.HIGH,
+        distance_meters=12.0,
+        time_delta_seconds=60,
+        match_reasons=["CATEGORY_EXACT"],
+    )
+    link_dismiss = DuplicateLinkContract(
+        link_id="lnk_dismiss_01",
+        incident_low_id="INC-DUP-A",
+        incident_high_id="INC-DUP-B",
+        link_status=DuplicateLinkStatus.SUSPECTED,
+        confidence_score=0.70,
+        confidence_band=DuplicateConfidenceBand.MEDIUM,
+        distance_meters=45.0,
+        time_delta_seconds=180,
+        match_reasons=["CATEGORY_EXACT"],
+    )
+    with state_store._lock:
+        state_store._duplicate_links[link_confirm.link_id] = link_confirm
+        state_store._duplicate_links[link_dismiss.link_id] = link_dismiss
+
+    muni_claims = {"sub": "muni-sup", "extracted_role": "municipality"}
+    citizen_claims = {"sub": "cit-1", "extracted_role": "citizen"}
+
+    with patch("app.api.v1.incidents.verify_supabase_jwt") as mock_jwt:
+        mock_jwt.side_effect = lambda t: muni_claims if t == "muni_tok" else citizen_claims
+        with client.websocket_connect("/api/v1/incidents/stream?token=muni_tok") as muni_ws:
+            _ = muni_ws.receive_json()
+            with client.websocket_connect("/api/v1/incidents/stream?token=cit_tok") as cit_ws:
+                _ = cit_ws.receive_json()
+
+                confirm_resp = municipal_client.post(
+                    f"/api/v1/incidents/municipal/duplicates/{link_confirm.link_id}/confirm",
+                    json={
+                        "primary_incident_id": "INC-DUP-A",
+                        "reason": "Confirmed same flood event",
+                        "expected_version": 0,
+                    },
+                )
+                assert confirm_resp.status_code == 200
+                assert confirm_resp.json()["duplicate_incident_id"] == "INC-DUP-B"
+
+                muni_evt = muni_ws.receive_json()
+                assert muni_evt["event_type"] == "DUPLICATE_REVIEWED"
+                assert muni_evt["action"] == "DUPLICATE_CONFIRMED"
+                assert muni_evt["duplicate_link"]["primary_incident_id"] == "INC-DUP-A"
+                assert muni_evt["duplicate_link"]["duplicate_incident_id"] == "INC-DUP-B"
+
+                # Citizen receives nothing
+                cit_ws.send_json({"action": "ping"})
+                assert cit_ws.receive_json()["event_type"] == "PONG"
+
+    # Broadcast failure must not fail dismiss review or audit persistence
+    with patch.object(
+        incident_stream_manager,
+        "broadcast_incident_event",
+        side_effect=RuntimeError("Simulated broadcast failure"),
+    ):
+        dismiss_resp = municipal_client.post(
+            f"/api/v1/incidents/municipal/duplicates/{link_dismiss.link_id}/dismiss",
+            json={
+                "reason": "Distinct drainage inlets",
+                "expected_version": 0,
+            },
+        )
+        assert dismiss_resp.status_code == 200
+        assert dismiss_resp.json()["link_status"] == "DISMISSED"
+
+    audits_a = state_store.get_incident_audits("INC-DUP-A")
+    assert any(a.action == "DUPLICATE_DISMISSED" for a in audits_a)
+
+
 # ---------------------------------------------------------------------
 # 5. Lifecycle Mutation Broadcast Tests
 # ---------------------------------------------------------------------

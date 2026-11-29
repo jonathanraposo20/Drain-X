@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/auth/auth_service.dart';
+import '../../core/localization/locale_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/user_session.dart';
 import '../citizen/citizen_dashboard_screen.dart';
@@ -32,7 +33,9 @@ class _CitizenLoginScreenState extends State<CitizenLoginScreen> {
 
   void _proceedToCitizenDashboard() {
     final reporterName = (_selectedOption == _customIdentityMarker)
-        ? (_customNameController.text.trim().isEmpty ? 'Citizen Anonymous' : _customNameController.text.trim())
+        ? (_customNameController.text.trim().isEmpty
+            ? context.l10n.citizenAnonymous
+            : _customNameController.text.trim())
         : _selectedOption;
 
     AuthService().loginDemo(
@@ -50,9 +53,10 @@ class _CitizenLoginScreenState extends State<CitizenLoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Citizen Demo Login'),
+        title: Text(l10n.citizenDemoAppBarTitle),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -72,18 +76,20 @@ class _CitizenLoginScreenState extends State<CitizenLoginScreen> {
                     child: const Icon(Icons.person_pin_circle, size: 28, color: Color(0xFF0891B2)),
                   ),
                   const SizedBox(width: 12),
-                  const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Citizen Reporting Identity',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-                      ),
-                      Text(
-                        'Select a demo persona for competition testing',
-                        style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-                      ),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.citizenDemoHeading,
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                        ),
+                        Text(
+                          l10n.citizenDemoSubheading,
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -98,15 +104,15 @@ class _CitizenLoginScreenState extends State<CitizenLoginScreen> {
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: const Color(0xFFBBF7D0)),
                 ),
-                child: const Row(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.info_outline, size: 16, color: Color(0xFF16A34A)),
-                    SizedBox(width: 8),
+                    const Icon(Icons.info_outline, size: 16, color: Color(0xFF16A34A)),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'COMPETITION MVP NOTICE: Real user registration is deferred to production rollout. In demo mode, reports submitted are stored in memory and broadcasted live to the GIS map and Municipal Operations.',
-                        style: TextStyle(fontSize: 11, color: Color(0xFF166534), height: 1.4),
+                        l10n.citizenDemoNotice,
+                        style: const TextStyle(fontSize: 11, color: Color(0xFF166534), height: 1.4),
                       ),
                     ),
                   ],
@@ -115,9 +121,9 @@ class _CitizenLoginScreenState extends State<CitizenLoginScreen> {
 
               const SizedBox(height: 24),
 
-              const Text(
-                'PREDEFINED DEMONSTRATION IDENTITIES',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569), letterSpacing: 0.5),
+              Text(
+                l10n.predefinedDemoIdentities,
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569), letterSpacing: 0.5),
               ),
               const SizedBox(height: 8),
 
@@ -173,10 +179,10 @@ class _CitizenLoginScreenState extends State<CitizenLoginScreen> {
                       ),
                       child: Column(
                         children: [
-                          const RadioListTile<String>(
+                          RadioListTile<String>(
                             title: Text(
-                              'Custom Reporter Name',
-                              style: TextStyle(fontSize: 13, color: Color(0xFF0F172A)),
+                              l10n.customReporterName,
+                              style: const TextStyle(fontSize: 13, color: Color(0xFF0F172A)),
                             ),
                             value: _customIdentityMarker,
                             activeColor: AppTheme.accentTeal,
@@ -186,9 +192,9 @@ class _CitizenLoginScreenState extends State<CitizenLoginScreen> {
                               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                               child: TextField(
                                 controller: _customNameController,
-                                decoration: const InputDecoration(
-                                  labelText: 'Your Name or Resident Handle',
-                                  hintText: 'e.g. Maria Fernandes',
+                                decoration: InputDecoration(
+                                  labelText: l10n.yourNameOrHandleLabel,
+                                  hintText: l10n.yourNameOrHandleHint,
                                 ),
                               ),
                             ),
@@ -207,7 +213,7 @@ class _CitizenLoginScreenState extends State<CitizenLoginScreen> {
                 child: ElevatedButton.icon(
                   onPressed: _proceedToCitizenDashboard,
                   icon: const Icon(Icons.login),
-                  label: const Text('ENTER CITIZEN PORTAL'),
+                  label: Text(l10n.enterCitizenPortal),
                 ),
               ),
             ],

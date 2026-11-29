@@ -1,6 +1,7 @@
-from typing import List, Optional
-from fastapi import APIRouter, HTTPException, Query, status
+from typing import Any, Dict, List
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
+from app.core.security import require_roles
 from app.models.contracts import AlertContract, AlertSeverity
 from app.services.state_store import state_store
 
@@ -24,7 +25,10 @@ async def list_alerts(active_only: bool = Query(default=True, description="Filte
 
 
 @router.post("", response_model=AlertContract, status_code=status.HTTP_201_CREATED, summary="Create a new alert")
-async def create_alert(payload: CreateAlertPayload):
+async def create_alert(
+    payload: CreateAlertPayload,
+    claims: Dict[str, Any] = Depends(require_roles(["municipality", "admin", "service_role"])),
+):
     """
     Create a new system alert.
     """
@@ -39,7 +43,10 @@ async def create_alert(payload: CreateAlertPayload):
 
 
 @router.post("/{alert_id}/resolve", response_model=AlertContract, summary="Resolve an alert")
-async def resolve_alert(alert_id: str):
+async def resolve_alert(
+    alert_id: str,
+    claims: Dict[str, Any] = Depends(require_roles(["municipality", "admin", "service_role"])),
+):
     """
     Mark an active alert as resolved.
     """

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../core/localization/domain_l10n.dart';
+import '../../core/localization/locale_controller.dart';
 import '../../models/incident.dart';
 import 'severity_badge.dart';
 import 'status_badge.dart';
@@ -16,8 +18,17 @@ class IncidentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dateFormat = DateFormat('MMM dd, HH:mm');
+    final l10n = context.l10n;
+    final dateLocale = DomainL10n.safeDateFormatLocale(context);
+    final dateFormat = DateFormat('MMM dd, HH:mm', dateLocale);
     final formattedDate = dateFormat.format(incident.createdAt.toLocal());
+    final formattedCoords = !incident.hasValidCoordinates
+        ? l10n.locationUnavailable
+        : incident.isDemo
+            ? l10n.locationDemoSuffix(
+                '${incident.latitude.toStringAsFixed(4)}, ${incident.longitude.toStringAsFixed(4)}',
+              )
+            : '${incident.latitude.toStringAsFixed(4)}, ${incident.longitude.toStringAsFixed(4)}';
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -53,9 +64,9 @@ class IncidentCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(4),
                             border: Border.all(color: const Color(0xFFC084FC)),
                           ),
-                          child: const Text(
-                            'DEMO SEED',
-                            style: TextStyle(
+                          child: Text(
+                            l10n.sourceDemoSeed,
+                            style: const TextStyle(
                               fontSize: 9,
                               fontWeight: FontWeight.bold,
                               color: Color(0xFF6B21A8),
@@ -71,9 +82,9 @@ class IncidentCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(4),
                             border: Border.all(color: const Color(0xFF38BDF8)),
                           ),
-                          child: const Text(
-                            'SENSOR',
-                            style: TextStyle(
+                          child: Text(
+                            l10n.sourceSensor,
+                            style: const TextStyle(
                               fontSize: 9,
                               fontWeight: FontWeight.bold,
                               color: Color(0xFF0369A1),
@@ -89,9 +100,9 @@ class IncidentCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(4),
                             border: Border.all(color: const Color(0xFF86EFAC)),
                           ),
-                          child: const Text(
-                            'CITIZEN',
-                            style: TextStyle(
+                          child: Text(
+                            l10n.sourceCitizen,
+                            style: const TextStyle(
                               fontSize: 9,
                               fontWeight: FontWeight.bold,
                               color: Color(0xFF166534),
@@ -101,12 +112,16 @@ class IncidentCard extends StatelessWidget {
                       ],
                     ],
                   ),
-                  Row(
-                    children: [
-                      SeverityBadge(severity: incident.severity, isCompact: true),
-                      const SizedBox(width: 4),
-                      StatusBadge(status: incident.status, isCompact: true),
-                    ],
+                  Flexible(
+                    child: Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      alignment: WrapAlignment.end,
+                      children: [
+                        SeverityBadge(severity: incident.severity, isCompact: true),
+                        StatusBadge(status: incident.status, isCompact: true),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -114,7 +129,7 @@ class IncidentCard extends StatelessWidget {
 
               // Category Title
               Text(
-                IncidentConstants.formatCategory(incident.category),
+                DomainL10n.incidentCategoryLabel(incident.category, l10n),
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
@@ -145,7 +160,7 @@ class IncidentCard extends StatelessWidget {
                       const Icon(Icons.location_on_outlined, size: 14, color: Color(0xFF64748B)),
                       const SizedBox(width: 3),
                       Text(
-                        incident.formattedLocation,
+                        formattedCoords,
                         style: TextStyle(
                           fontFamily: 'monospace',
                           fontSize: 11,

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' as supabase;
 import 'package:drainx_mobile/core/auth/auth_service.dart';
 import 'package:drainx_mobile/core/network/api_client.dart';
 import 'package:drainx_mobile/models/user_session.dart';
@@ -304,6 +305,92 @@ void main() {
       expect(fallbackSession.canAccess(UserRole.citizen), isTrue);
       expect(fallbackSession.canAccess(UserRole.municipality), isFalse);
       expect(fallbackSession.canAccess(UserRole.fieldWorker), isFalse);
+    });
+
+    test('8. ApiClient refreshes expired Supabase token before PATCH and sends refreshed Bearer header', () async {
+      final nowSeconds = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
+      final expiredToken = craftTestJwt(payload: {
+        'sub': 'worker-refresh-01',
+        'exp': nowSeconds - 120,
+        'app_metadata': {'role': 'worker', 'team': 'TEAM-ALPHA'},
+      });
+      final freshToken = craftTestJwt(payload: {
+        'sub': 'worker-refresh-01',
+        'exp': nowSeconds + 3600,
+        'app_metadata': {'role': 'worker', 'team': 'TEAM-ALPHA'},
+      });
+
+      final now = DateTime.now().toUtc();
+      final supaHttp = MockClient((request) async {
+        final grantType = request.url.queryParameters['grant_type'];
+        if (request.url.path.endsWith('/token') &&
+            (grantType == 'password' || grantType == 'refresh_token')) {
+          final isLogin = grantType == 'password';
+          return http.Response(
+            jsonEncode({
+              'access_token': isLogin ? expiredToken : freshToken,
+              'refresh_token': isLogin ? 'refresh-1' : 'refresh-2',
+              'token_type': 'bearer',
+              'expires_in': isLogin ? 0 : 3600,
+              'expires_at': isLogin ? nowSeconds - 120 : nowSeconds + 3600,
+              'user': {
+                'id': 'worker-refresh-01',
+                'aud': 'authenticated',
+                'created_at': now.toIso8601String(),
+                'email': 'worker@drainx.gov',
+                'app_metadata': {'role': 'worker', 'team': 'TEAM-ALPHA'},
+                'user_metadata': {'full_name': 'Field Worker'},
+              },
+            }),
+            200,
+            headers: {'Content-Type': 'application/json'},
+          );
+        }
+        return http.Response('Not Found', 404);
+      });
+
+      final client = supabase.SupabaseClient(
+        'https://mock.supabase.co',
+        'mock-anon-key',
+        authOptions: const supabase.AuthClientOptions(autoRefreshToken: false),
+        httpClient: supaHttp,
+      );
+      authService.setSupabaseClientForTesting(client);
+      await authService.loginWithCredentials(
+        email: 'worker@drainx.gov',
+        password: 'Secret123!',
+      );
+      expect(authService.currentSession?.isTokenExpired, isTrue);
+
+      String? sentAuthHeader;
+      final apiHttp = MockClient((request) async {
+        sentAuthHeader = request.headers['Authorization'];
+        return http.Response(
+          jsonEncode({
+            'id': 'INC-101',
+            'category': 'FLOODING',
+            'description': 'Culvert',
+            'latitude': 15.49,
+            'longitude': 73.82,
+            'severity': 'HIGH',
+            'status': 'INVESTIGATING',
+            'source': 'CITIZEN',
+            'created_at': now.toIso8601String(),
+            'updated_at': now.toIso8601String(),
+          }),
+          200,
+        );
+      });
+
+      final apiClient = ApiClient(httpClient: apiHttp, authService: authService);
+      final updated = await apiClient.updateIncident('INC-101', status: 'INVESTIGATING');
+
+      expect(updated.status, 'INVESTIGATING');
+      expect(sentAuthHeader, 'Bearer $freshToken');
+      expect(authService.isLoggedIn, isTrue);
+
+      authService.setSupabaseClientForTesting(null);
+      await client.dispose();
     });
   });
 }

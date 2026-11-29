@@ -2246,6 +2246,198 @@ class PersistenceRepository:
             logger.warning("Supabase all incidents paginated query network error: %s", exc.__class__.__name__)
             return []
 
+    def query_incidents_filtered_sync(
+        self,
+        *,
+        status: Optional[str] = None,
+        category: Optional[str] = None,
+        severity: Optional[str] = None,
+        source: Optional[str] = None,
+        min_lat: Optional[float] = None,
+        max_lat: Optional[float] = None,
+        min_lng: Optional[float] = None,
+        max_lng: Optional[float] = None,
+        start_date: Optional[datetime] = None,
+        end_date: Optional[datetime] = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> Optional[tuple[List[Dict[str, Any]], int]]:
+        """
+        Queries Supabase incidents using parameterized PostgREST filters and Range pagination
+        without loading the entire table into application memory.
+        Returns (rows, total_count) or None on network/configuration unavailability.
+        """
+        if not self._is_configured:
+            return None
+
+        params: List[tuple[str, str]] = [("order", "created_at.desc")]
+        if status:
+            params.append(("status", f"eq.{status}"))
+        if category:
+            params.append(("category", f"eq.{category}"))
+        if severity:
+            params.append(("severity", f"eq.{severity}"))
+        if source:
+            params.append(("source", f"eq.{source}"))
+        if min_lat is not None and max_lat is not None:
+            params.append(("latitude", f"gte.{min_lat}"))
+            params.append(("latitude", f"lte.{max_lat}"))
+        if min_lng is not None and max_lng is not None:
+            params.append(("longitude", f"gte.{min_lng}"))
+            params.append(("longitude", f"lte.{max_lng}"))
+        if start_date is not None:
+            sd = start_date if start_date.tzinfo else start_date.replace(tzinfo=timezone.utc)
+            params.append(("created_at", f"gte.{sd.isoformat()}"))
+        if end_date is not None:
+            ed = end_date if end_date.tzinfo else end_date.replace(tzinfo=timezone.utc)
+            params.append(("created_at", f"lte.{ed.isoformat()}"))
+
+        endpoint = f"{self._supabase_url}/rest/v1/incidents"
+        headers = self._get_headers()
+        headers["Prefer"] = "count=exact"
+        safe_limit = max(1, min(limit, 200))
+        headers["Range"] = f"{max(0, offset)}-{max(0, offset) + safe_limit - 1}"
+
+        try:
+            with httpx.Client(timeout=self._timeout_sec) as client:
+                resp = client.get(endpoint, headers=headers, params=params)
+                if resp.status_code == 416:
+                    return [], 0
+                if resp.status_code not in (200, 206):
+                    logger.warning("Supabase filtered incident query returned HTTP %s", resp.status_code)
+                    return None
+                rows = resp.json()
+                total = len(rows)
+                content_range = resp.headers.get("content-range", "")
+                if "/" in content_range:
+                    total_part = content_range.split("/")[-1].strip()
+                    if total_part.isdigit():
+                        total = int(total_part)
+                return rows, total
+        except Exception as exc:
+            logger.warning("Supabase filtered incident query error: %s", exc.__class__.__name__)
+            return None
+
+    def query_hotspot_source_incidents_sync(
+        self,
+        *,
+        category: Optional[str] = None,
+        severity: Optional[str] = None,
+        min_lat: Optional[float] = None,
+        max_lat: Optional[float] = None,
+        min_lng: Optional[float] = None,
+        max_lng: Optional[float] = None,
+        start_date: Optional[datetime] = None,
+        end_date: Optional[datetime] = None,
+        max_rows: int = 5000,
+    ) -> Optional[List[Dict[str, Any]]]:
+        """
+        Queries only minimal non-PII columns for verified/resolved non-demo incidents
+        using parameterized PostgREST filters for hotspot aggregation.
+        """
+        if not self._is_configured:
+            return None
+
+        params: List[tuple[str, str]] = [
+            ("select", "id,category,severity,status,source,latitude,longitude,created_at"),
+            ("status", "in.(VERIFIED,RESOLVED)"),
+            ("source", "neq.DEMO"),
+            ("order", "created_at.desc"),
+        ]
+        if category:
+            params.append(("category", f"eq.{category}"))
+        if severity:
+            params.append(("severity", f"eq.{severity}"))
+        if min_lat is not None and max_lat is not None:
+            params.append(("latitude", f"gte.{min_lat}"))
+            params.append(("latitude", f"lte.{max_lat}"))
+        if min_lng is not None and max_lng is not None:
+            params.append(("longitude", f"gte.{min_lng}"))
+            params.append(("longitude", f"lte.{max_lng}"))
+        if start_date is not None:
+            sd = start_date if start_date.tzinfo else start_date.replace(tzinfo=timezone.utc)
+            params.append(("created_at", f"gte.{sd.isoformat()}"))
+        if end_date is not None:
+            ed = end_date if end_date.tzinfo else end_date.replace(tzinfo=timezone.utc)
+            params.append(("created_at", f"lte.{ed.isoformat()}"))
+
+        endpoint = f"{self._supabase_url}/rest/v1/incidents"
+        headers = self._get_headers()
+        headers["Range"] = f"0-{max(1, min(max_rows, 5000)) - 1}"
+
+        try:
+            with httpx.Client(timeout=self._timeout_sec) as client:
+                resp = client.get(endpoint, headers=headers, params=params)
+                if resp.status_code == 416:
+                    return []
+                if resp.status_code not in (200, 206):
+                    logger.warning("Supabase hotspot source query returned HTTP %s", resp.status_code)
+                    return None
+                return resp.json()
+        except Exception as exc:
+            logger.warning("Supabase hotspot source query error: %s", exc.__class__.__name__)
+            return None
+
+    def get_patch_idempotency_record_sync(
+        self,
+        *,
+        idempotency_key: str,
+        scope: str = "PATCH_INCIDENT",
+    ) -> Optional[Dict[str, Any]]:
+        """Looks up a persisted PATCH idempotency record in public.api_idempotency_keys."""
+        if not self._is_configured:
+            return None
+        endpoint = f"{self._supabase_url}/rest/v1/api_idempotency_keys"
+        params = [
+            ("idempotency_key", f"eq.{idempotency_key}"),
+            ("scope", f"eq.{scope}"),
+            ("limit", "1"),
+        ]
+        try:
+            with httpx.Client(timeout=self._timeout_sec) as client:
+                resp = client.get(endpoint, headers=self._get_headers(), params=params)
+                if resp.status_code == 200:
+                    rows = resp.json()
+                    return rows[0] if rows else None
+        except Exception as exc:
+            logger.warning("Failed to query PATCH idempotency key: %s", exc.__class__.__name__)
+        return None
+
+    def save_patch_idempotency_record_sync(
+        self,
+        *,
+        idempotency_key: str,
+        scope: str,
+        actor_id: str,
+        incident_id: str,
+        request_fingerprint: str,
+        response_body: Dict[str, Any],
+    ) -> bool:
+        """Persists a completed PATCH idempotency record to public.api_idempotency_keys."""
+        if not self._is_configured:
+            return False
+        endpoint = f"{self._supabase_url}/rest/v1/api_idempotency_keys"
+        headers = self._get_headers()
+        headers["Prefer"] = "resolution=merge-duplicates"
+        now_iso = datetime.now(timezone.utc).isoformat()
+        payload = {
+            "idempotency_key": idempotency_key,
+            "scope": scope,
+            "actor_id": actor_id,
+            "incident_id": incident_id,
+            "request_fingerprint": request_fingerprint,
+            "status": "COMPLETED",
+            "response_body": response_body,
+            "completed_at": now_iso,
+        }
+        try:
+            with httpx.Client(timeout=self._timeout_sec) as client:
+                resp = client.post(endpoint, headers=headers, json=payload)
+                return resp.status_code in (200, 201, 204)
+        except Exception as exc:
+            logger.warning("Failed to persist PATCH idempotency key: %s", exc.__class__.__name__)
+            return False
+
     def execute_municipal_incident_transaction_sync(
         self,
         incident_id: str,

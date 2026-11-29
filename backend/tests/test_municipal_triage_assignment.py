@@ -1005,5 +1005,45 @@ def test_concurrent_assignments_serialize_under_store_lock(auth_client: TestClie
     assert final_inc.assigned_team_id in ("TEAM-ALPHA", "TEAM-BETA")
 
 
+def test_get_field_teams_authorization_matrix(auth_client: TestClient):
+    """Field-team directory requires municipality, admin, or service_role."""
+    # Anonymous -> 401
+    anon_resp = auth_client.get("/api/v1/incidents/field-teams")
+    assert anon_resp.status_code == 401
+
+    # Citizen & Worker -> 403
+    for denied_role in ("citizen", "worker"):
+        denied_resp = auth_client.get(
+            "/api/v1/incidents/field-teams",
+            headers=_headers_for(denied_role, user_id=f"{denied_role}-01"),
+        )
+        assert denied_resp.status_code == 403
+
+    # Municipality & Admin -> 200
+    for allowed_role in ("municipality", "admin"):
+        ok_resp = auth_client.get(
+            "/api/v1/incidents/field-teams",
+            headers=_headers_for(allowed_role, user_id=f"{allowed_role}-01"),
+        )
+        assert ok_resp.status_code == 200
+        assert isinstance(ok_resp.json(), list)
+
+    # Service role -> 200
+    svc_token = _craft_token(
+        {
+            "sub": "svc-backend",
+            "aud": "authenticated",
+            "exp": time.time() + 3600,
+            "role": "service_role",
+        }
+    )
+    svc_resp = auth_client.get(
+        "/api/v1/incidents/field-teams",
+        headers={"Authorization": f"Bearer {svc_token}"},
+    )
+    assert svc_resp.status_code == 200
+    assert isinstance(svc_resp.json(), list)
+
+
 
 

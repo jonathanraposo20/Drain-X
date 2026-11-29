@@ -832,3 +832,129 @@ def test_supabase_credential_regression_overrides_and_isolation(monkeypatch):
     assert repo_foreign_url._supabase_key == ""
     assert repo_foreign_url._supabase_service_role_key == ""
     assert repo_foreign_url.is_configured is False
+
+
+def test_resolve_photo_actor_ignores_forged_user_metadata_role():
+    """P2.1: _resolve_photo_actor must ignore mutable user_metadata.role and rely on trusted claims."""
+    from app.api.v1.incidents import _resolve_photo_actor
+
+    # Forged admin/municipality role in user_metadata must be ignored
+    forged_claims = {
+        "sub": "citizen-forger-1",
+        "role": "authenticated",
+        "user_metadata": {"role": "admin"},
+        "app_metadata": {"role": "citizen"},
+    }
+    actor_id, actor_role = _resolve_photo_actor(forged_claims)
+    assert actor_id == "citizen-forger-1"
+    assert actor_role == "citizen"
+
+    # Even without app_metadata, forged user_metadata.role must resolve to citizen
+    forged_no_app = {
+        "sub": "citizen-forger-2",
+        "role": "authenticated",
+        "user_metadata": {"role": "municipality"},
+    }
+    actor_id2, actor_role2 = _resolve_photo_actor(forged_no_app)
+    assert actor_id2 == "citizen-forger-2"
+    assert actor_role2 == "citizen"
+
+    # Trusted roles continue to resolve accurately
+    assert _resolve_photo_actor({"sub": "m1", "extracted_role": "municipality"}) == ("m1", "municipal_officer")
+    assert _resolve_photo_actor({"sub": "w1", "extracted_role": "worker"}) == ("w1", "field_worker")
+    assert _resolve_photo_actor({"sub": "a1", "extracted_role": "admin"}) == ("a1", "admin")
+    assert _resolve_photo_actor({"sub": "s1", "extracted_role": "service_role"}) == ("s1", "system")
+    assert _resolve_photo_actor(None) == ("citizen_anonymous", "citizen")
+
+
+def test_patch_incident_idempotency_and_expected_status(auth_client: TestClient):
+    """P2.4.5: PATCH /incidents/{id} enforces Idempotency-Key fingerprint, expected_status, and persistent store."""
+    from app.api.v1.incidents import _PATCH_IDEMPOTENCY_CACHE
+
+    state_store.clear()
+    state_store.seed_demo_incidents()
+    _PATCH_IDEMPOTENCY_CACHE.clear()
+
+    # Create an incident assigned to worker-idem-1
+    inc = IncidentResponseContract(
+        id="INC-IDEM-1",
+        category=IncidentCategory.DRAIN_BLOCKAGE,
+        description="Test idempotent worker status update",
+        latitude=15.4925,
+        longitude=73.8240,
+        severity=IncidentSeverity.HIGH,
+        status=IncidentStatus.ASSIGNED,
+        assigned_to="Team Alpha",
+        assigned_team_id="TEAM-ALPHA",
+        assigned_worker_id="worker-idem-1",
+    )
+    state_store.create_incident(inc)
+
+    worker_token = _craft_token({
+        "sub": "worker-idem-1",
+        "exp": time.time() + 3600,
+        "app_metadata": {"role": "worker", "team": "TEAM-ALPHA"},
+        "aud": "authenticated",
+    })
+    headers = {
+        "Authorization": f"Bearer {worker_token}",
+        "Idempotency-Key": "op-status-12345678",
+    }
+
+    # 1. Mismatched expected_status -> 409 Conflict
+    resp_conflict = auth_client.patch(
+        "/api/v1/incidents/INC-IDEM-1",
+        headers={"Authorization": f"Bearer {worker_token}"},
+        json={"status": "INVESTIGATING", "expected_status": "VERIFIED"},
+    )
+    assert resp_conflict.status_code == 409
+
+    # 2. First valid PATCH with Idempotency-Key + expected_status -> 200 OK
+    resp_ok = auth_client.patch(
+        "/api/v1/incidents/INC-IDEM-1",
+        headers=headers,
+        json={"status": "INVESTIGATING", "expected_status": "ASSIGNED"},
+    )
+    assert resp_ok.status_code == 200
+    assert resp_ok.json()["status"] == "INVESTIGATING"
+
+    # 3. Retry with same Idempotency-Key & same payload -> returns 200 OK (no 409!)
+    resp_retry = auth_client.patch(
+        "/api/v1/incidents/INC-IDEM-1",
+        headers=headers,
+        json={"status": "INVESTIGATING", "expected_status": "ASSIGNED"},
+    )
+    assert resp_retry.status_code == 200
+    assert resp_retry.json()["status"] == "INVESTIGATING"
+
+    # 4. Reuse same Idempotency-Key with different payload -> 409 Conflict
+    resp_mismatch = auth_client.patch(
+        "/api/v1/incidents/INC-IDEM-1",
+        headers=headers,
+        json={"municipal_notes": "Different payload"},
+    )
+    assert resp_mismatch.status_code == 409
+
+    # 5. Simulate backend restart (clear process cache) with persistent DB idempotency lookup
+    _PATCH_IDEMPOTENCY_CACHE.clear()
+    persisted_row = {
+        "idempotency_key": "op-status-12345678",
+        "scope": "PATCH_INCIDENT",
+        "actor_id": "worker-idem-1",
+        "incident_id": "INC-IDEM-1",
+        "request_fingerprint": resp_ok.headers.get("unused") or __import__("hashlib").sha256(
+            json.dumps({"expected_status": "ASSIGNED", "status": "INVESTIGATING"}, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest(),
+        "status": "COMPLETED",
+        "response_body": resp_ok.json(),
+    }
+    with patch("app.api.v1.incidents.persistence_repo") as mock_repo:
+        mock_repo.is_configured = True
+        mock_repo.get_patch_idempotency_record_sync.return_value = persisted_row
+        resp_after_restart = auth_client.patch(
+            "/api/v1/incidents/INC-IDEM-1",
+            headers=headers,
+            json={"status": "INVESTIGATING", "expected_status": "ASSIGNED"},
+        )
+        assert resp_after_restart.status_code == 200
+        assert resp_after_restart.json()["status"] == "INVESTIGATING"

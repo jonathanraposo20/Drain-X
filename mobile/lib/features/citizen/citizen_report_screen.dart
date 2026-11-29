@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import '../../core/localization/domain_l10n.dart';
+import '../../core/localization/locale_controller.dart';
 import '../../core/network/api_client.dart';
 import '../../core/services/location_service.dart';
 import '../../core/services/media_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/validators.dart';
 import '../../models/incident.dart';
+import '../../widgets/drainx_map_widget.dart';
 import '../../widgets/severity_badge.dart';
 import 'citizen_report_detail_screen.dart';
 
@@ -41,8 +46,11 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
   final TextEditingController _lngController = TextEditingController();
 
   final List<PhotoUploadItem> _attachedPhotos = [];
+  final MapController _mapController = MapController();
+  LatLng? _selectedMapPoint;
+  LatLng? _currentGpsPoint;
   bool _isAcquiringLocation = false;
-  String _locationStatus = 'No location set (Acquire GPS or choose a reference preset)';
+  String? _locationStatus;
   bool _isSubmitting = false;
   String? _submissionStatusMessage;
 
@@ -61,15 +69,46 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
     _apiClient = widget.apiClient ?? ApiClient();
     _locationService = widget.locationService ?? const GeolocatorLocationService();
     _mediaService = widget.mediaService ?? DeviceMediaService();
+    _latController.addListener(_syncMapFromManualInputs);
+    _lngController.addListener(_syncMapFromManualInputs);
   }
 
   @override
   void dispose() {
+    _latController.removeListener(_syncMapFromManualInputs);
+    _lngController.removeListener(_syncMapFromManualInputs);
+    _mapController.dispose();
     _descController.dispose();
     _landmarkController.dispose();
     _latController.dispose();
     _lngController.dispose();
     super.dispose();
+  }
+
+  void _syncMapFromManualInputs() {
+    final lat = double.tryParse(_latController.text.trim());
+    final lng = double.tryParse(_lngController.text.trim());
+    if (lat == null || lng == null) return;
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return;
+    final next = LatLng(lat, lng);
+    if (_selectedMapPoint?.latitude == next.latitude &&
+        _selectedMapPoint?.longitude == next.longitude) {
+      return;
+    }
+    setState(() => _selectedMapPoint = next);
+  }
+
+  void _selectLocationOnMap(LatLng point, {String? statusText}) {
+    _latController.text = point.latitude.toStringAsFixed(6);
+    _lngController.text = point.longitude.toStringAsFixed(6);
+    setState(() {
+      _selectedMapPoint = point;
+      _locationStatus = statusText ??
+          context.l10n.citizenReportMapPinSelected(
+            point.latitude.toStringAsFixed(4),
+            point.longitude.toStringAsFixed(4),
+          );
+    });
   }
 
   IconData _getCategoryIcon(String category) {
@@ -93,9 +132,10 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
   }
 
   Future<void> _acquireGpsLocation() async {
+    final l10n = context.l10n;
     setState(() {
       _isAcquiringLocation = true;
-      _locationStatus = 'Acquiring GPS fix from device sensors...';
+      _locationStatus = l10n.citizenReportAcquiringGps;
     });
 
     final result = await _locationService.getCurrentLocation();
@@ -105,32 +145,41 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
     setState(() {
       _isAcquiringLocation = false;
       if (result.isSuccess) {
+        final gpsPoint = LatLng(result.latitude!, result.longitude!);
         _latController.text = result.latitude!.toStringAsFixed(6);
         _lngController.text = result.longitude!.toStringAsFixed(6);
-        final accuracyStr = result.accuracyMeters != null
-            ? ' (Accuracy: ±${result.accuracyMeters!.toStringAsFixed(1)}m)'
-            : '';
-        _locationStatus = 'Device GPS Fixed$accuracyStr';
+        _currentGpsPoint = gpsPoint;
+        _selectedMapPoint = gpsPoint;
+        try {
+          _mapController.move(gpsPoint, 16.0);
+        } catch (_) {}
+        _locationStatus = result.accuracyMeters != null
+            ? l10n.citizenReportGpsFixedAccuracy(
+                result.accuracyMeters!.toStringAsFixed(1),
+              )
+            : l10n.citizenReportGpsFixed;
       } else {
-        _locationStatus = result.errorMessage ?? 'GPS Acquisition Failed';
+        final errText = result.localizedErrorMessage(l10n);
+        _locationStatus = errText.isNotEmpty ? errText : l10n.citizenReportGpsFailed;
       }
     });
 
     if (result.isSuccess) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(_locationStatus),
+          content: Text(_locationStatus ?? l10n.citizenReportGpsFixed),
           duration: const Duration(seconds: 2),
         ),
       );
     } else {
+      final errText = result.localizedErrorMessage(l10n);
       if (result.isPermissionPermanentlyDenied) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(result.errorMessage ?? 'Location permission permanently denied.'),
+            content: Text(errText.isNotEmpty ? errText : l10n.locationPermissionDeniedForever),
             backgroundColor: const Color(0xFFDC2626),
             action: SnackBarAction(
-              label: 'Settings',
+              label: l10n.settings,
               textColor: Colors.white,
               onPressed: () => _locationService.openAppSettings(),
             ),
@@ -139,10 +188,10 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
       } else if (result.isServiceDisabled) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(result.errorMessage ?? 'Location services disabled.'),
+            content: Text(errText.isNotEmpty ? errText : l10n.locationGpsDisabled),
             backgroundColor: const Color(0xFFDC2626),
             action: SnackBarAction(
-              label: 'Enable',
+              label: l10n.citizenReportEnableAction,
               textColor: Colors.white,
               onPressed: () => _locationService.openLocationSettings(),
             ),
@@ -151,7 +200,7 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(result.errorMessage ?? 'GPS Acquisition Failed. You can enter coordinates manually.'),
+            content: Text(errText.isNotEmpty ? errText : l10n.citizenReportGpsFailed),
             backgroundColor: const Color(0xFFDC2626),
           ),
         );
@@ -160,11 +209,12 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
   }
 
   Future<void> _addEvidencePhoto({required bool isCamera}) async {
+    final l10n = context.l10n;
     if (_attachedPhotos.length >= 3) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Maximum 3 photographic evidence files per incident permitted.'),
-          backgroundColor: Color(0xFFDC2626),
+        SnackBar(
+          content: Text(l10n.citizenReportMaxPhotosError),
+          backgroundColor: const Color(0xFFDC2626),
         ),
       );
       return;
@@ -186,7 +236,7 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Selected image exceeds 5 MB limit ($mb MB). Please choose a smaller photo.'),
+            content: Text(l10n.citizenReportPhotoTooLarge(mb)),
             backgroundColor: const Color(0xFFDC2626),
           ),
         );
@@ -200,7 +250,12 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Photo attached: ${item.filename} (${(item.bytes.lengthInBytes / 1024).toStringAsFixed(0)} KB)'),
+          content: Text(
+            l10n.citizenReportPhotoAttached(
+              item.filename,
+              (item.bytes.lengthInBytes / 1024).toStringAsFixed(0),
+            ),
+          ),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -208,7 +263,7 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Failed to access device camera/gallery: $e'),
+          content: Text(l10n.citizenReportMediaAccessFailed(e.toString())),
           backgroundColor: const Color(0xFFDC2626),
         ),
       );
@@ -226,9 +281,10 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
       return;
     }
 
+    final l10n = context.l10n;
     setState(() {
       _isSubmitting = true;
-      _submissionStatusMessage = 'Registering hazard report with DRAIN-X...';
+      _submissionStatusMessage = l10n.citizenReportRegisteringStatus;
     });
 
     try {
@@ -260,7 +316,8 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
 
       if (_attachedPhotos.isNotEmpty) {
         setState(() {
-          _submissionStatusMessage = 'Uploading ${_attachedPhotos.length} photographic evidence file(s)...';
+          _submissionStatusMessage =
+              l10n.citizenReportUploadingPhotosStatus(_attachedPhotos.length);
         });
 
         try {
@@ -293,12 +350,12 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Submission Failed', style: TextStyle(color: Color(0xFFDC2626))),
+          title: Text(l10n.citizenReportSubmissionFailedTitle, style: const TextStyle(color: Color(0xFFDC2626))),
           content: Text(e.toString(), style: const TextStyle(fontSize: 12)),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('OK'),
+              child: Text(l10n.commonOk),
             ),
           ],
         ),
@@ -307,9 +364,11 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
   }
 
   Future<void> _retryPhotoUpload(String incidentId) async {
+    final l10n = context.l10n;
     setState(() {
       _isSubmitting = true;
-      _submissionStatusMessage = 'Retrying upload of ${_attachedPhotos.length} photo(s)...';
+      _submissionStatusMessage =
+          l10n.citizenReportRetryingPhotosStatus(_attachedPhotos.length);
     });
 
     bool photoUploadFailed = false;
@@ -338,18 +397,19 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
   }
 
   Future<void> _showPhotoUploadFailureDialog(String incidentId, String photoErrorMessage) async {
+    final l10n = context.l10n;
     await showDialog(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.warning_amber_rounded, size: 44, color: Color(0xFFF59E0B)),
-        title: const Text('Report Registered with Photo Warning'),
+        title: Text(l10n.citizenReportPhotoWarningTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Your incident was successfully recorded as tracking ID $incidentId, but uploading attached photos failed:',
+              l10n.citizenReportPhotoWarningBody(incidentId),
               style: const TextStyle(fontSize: 12, color: Color(0xFF334155)),
             ),
             const SizedBox(height: 8),
@@ -358,9 +418,9 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
               style: const TextStyle(fontSize: 11, color: Color(0xFFDC2626), fontFamily: 'monospace'),
             ),
             const SizedBox(height: 12),
-            const Text(
-              'You do NOT need to submit the report again. The municipal triage team can already view your report.',
-              style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+            Text(
+              l10n.citizenReportPhotoWarningReassurance,
+              style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
             ),
           ],
         ),
@@ -370,11 +430,11 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
               Navigator.pop(ctx);
               Navigator.pop(context, true);
             },
-            child: const Text('Return to Dashboard'),
+            child: Text(l10n.citizenReportReturnDashboard),
           ),
           ElevatedButton.icon(
             icon: const Icon(Icons.refresh, size: 16),
-            label: const Text('Retry Photo Upload'),
+            label: Text(l10n.citizenReportRetryPhotoUpload),
             onPressed: () {
               Navigator.pop(ctx);
               _retryPhotoUpload(incidentId);
@@ -386,19 +446,20 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
   }
 
   Future<void> _showSuccessDialog(String incidentId, double lat, double lng) async {
+    final l10n = context.l10n;
     await showDialog(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.check_circle_rounded, size: 48, color: Color(0xFF16A34A)),
-        title: const Text('Incident Reported Successfully', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: Text(l10n.citizenReportSuccessTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Your drainage hazard report has been recorded and queued for municipal triage and field response crew dispatch.',
-              style: TextStyle(fontSize: 12, color: Color(0xFF475569)),
+            Text(
+              l10n.citizenReportSuccessBody,
+              style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
             ),
             const SizedBox(height: 14),
             Container(
@@ -414,7 +475,7 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Tracking Reference:', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                      Flexible(child: Text(l10n.citizenReportTrackingRefLabel, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)))),
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -422,13 +483,13 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
                           const SizedBox(width: 4),
                           IconButton(
                             icon: const Icon(Icons.copy, size: 14, color: Color(0xFF0284C7)),
-                            tooltip: 'Copy Tracking ID',
+                            tooltip: l10n.citizenReportCopyTrackingTooltip,
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
                             onPressed: () {
                               Clipboard.setData(ClipboardData(text: incidentId));
                               ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Tracking ID $incidentId copied to clipboard.')),
+                                SnackBar(content: Text(l10n.citizenReportTrackingCopied(incidentId))),
                               );
                             },
                           ),
@@ -437,11 +498,11 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
                     ],
                   ),
                   const Divider(height: 14, color: Color(0xFFCBD5E1)),
-                  Text('Category: ${IncidentConstants.getCategoryDisplayName(_selectedCategory)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-                  Text('Severity: $_selectedSeverity', style: const TextStyle(fontSize: 11)),
-                  Text('Coordinates: $lat° N, $lng° E', style: const TextStyle(fontSize: 11)),
+                  Text(l10n.citizenReportSummaryCategory(DomainL10n.incidentCategoryLabel(_selectedCategory, l10n)), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                  Text(l10n.citizenReportSummarySeverity(DomainL10n.severityLabel(_selectedSeverity, l10n)), style: const TextStyle(fontSize: 11)),
+                  Text(l10n.citizenReportSummaryCoords(lat.toString(), lng.toString()), style: const TextStyle(fontSize: 11)),
                   if (_attachedPhotos.isNotEmpty)
-                    Text('Evidence: ${_attachedPhotos.length} photo(s) attached', style: const TextStyle(fontSize: 11, color: Color(0xFF16A34A), fontWeight: FontWeight.bold)),
+                    Text(l10n.citizenReportSummaryEvidence(_attachedPhotos.length), style: const TextStyle(fontSize: 11, color: Color(0xFF16A34A), fontWeight: FontWeight.bold)),
                 ],
               ),
             ),
@@ -453,9 +514,9 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
                 borderRadius: BorderRadius.circular(6),
                 border: Border.all(color: const Color(0xFFDBEAFE)),
               ),
-              child: const Text(
-                'Notice: Anonymous reports are not linked to a user account. Please retain your Tracking Reference to monitor resolution progress in the Citizen Portal. Unlinked reports will not automatically persist across device sessions.',
-                style: TextStyle(fontSize: 10, color: Color(0xFF1E40AF)),
+              child: Text(
+                l10n.citizenReportAnonNotice,
+                style: const TextStyle(fontSize: 10, color: Color(0xFF1E40AF)),
               ),
             ),
           ],
@@ -466,7 +527,7 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
               Navigator.pop(ctx);
               Navigator.pop(context, true);
             },
-            child: const Text('Dashboard'),
+            child: Text(l10n.citizenReportDashboardButton),
           ),
           ElevatedButton(
             onPressed: () {
@@ -478,7 +539,7 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
                 ),
               );
             },
-            child: const Text('View Ticket'),
+            child: Text(l10n.citizenReportViewTicketButton),
           ),
         ],
       ),
@@ -486,21 +547,22 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
   }
 
   Future<bool> _onWillPop() async {
+    final l10n = context.l10n;
     if (_descController.text.trim().isNotEmpty || _attachedPhotos.isNotEmpty) {
       final shouldPop = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Discard Unfinished Report?'),
-          content: const Text('You have unsaved report observations. Are you sure you want to abandon this report?'),
+          title: Text(l10n.citizenReportDiscardTitle),
+          content: Text(l10n.citizenReportDiscardContent),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Continue Editing'),
+              child: Text(l10n.citizenReportContinueEditing),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Discard'),
+              child: Text(l10n.citizenReportDiscardButton),
             ),
           ],
         ),
@@ -512,6 +574,7 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
@@ -523,7 +586,7 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Report Drainage Hazard'),
+          title: Text(l10n.citizenReportTitle),
         ),
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -544,9 +607,11 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
                       child: const Icon(Icons.category_rounded, size: 16, color: AppTheme.accentCyan),
                     ),
                     const SizedBox(width: 8),
-                    const Text(
-                      '1. SELECT HAZARD CATEGORY *',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1E293B), letterSpacing: 0.5),
+                    Expanded(
+                      child: Text(
+                        l10n.citizenReportSectionCategory,
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1E293B), letterSpacing: 0.5),
+                      ),
                     ),
                   ],
                 ),
@@ -593,7 +658,7 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    IncidentConstants.getCategoryDisplayName(cat),
+                                    DomainL10n.incidentCategoryLabel(cat, l10n),
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
@@ -603,7 +668,7 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   Text(
-                                    IncidentConstants.getCategoryDescription(cat),
+                                    DomainL10n.incidentCategoryDescription(cat, l10n),
                                     style: const TextStyle(fontSize: 9, color: Color(0xFF64748B)),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -632,9 +697,11 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
                       child: const Icon(Icons.speed_rounded, size: 16, color: AppTheme.accentTeal),
                     ),
                     const SizedBox(width: 8),
-                    const Text(
-                      '2. PERCEIVED SEVERITY *',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1E293B), letterSpacing: 0.5),
+                    Expanded(
+                      child: Text(
+                        l10n.citizenReportSectionSeverity,
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1E293B), letterSpacing: 0.5),
+                      ),
                     ),
                   ],
                 ),
@@ -671,7 +738,7 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Text(
-                    IncidentConstants.getSeveritySubtitle(_selectedSeverity),
+                    DomainL10n.severitySubtitle(_selectedSeverity, l10n),
                     style: const TextStyle(fontSize: 10, color: Color(0xFF64748B), fontStyle: FontStyle.italic),
                   ),
                 ),
@@ -690,9 +757,11 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
                       child: const Icon(Icons.my_location_rounded, size: 16, color: Color(0xFF38BDF8)),
                     ),
                     const SizedBox(width: 8),
-                    const Text(
-                      '3. INCIDENT LOCATION *',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1E293B), letterSpacing: 0.5),
+                    Expanded(
+                      child: Text(
+                        l10n.citizenReportSectionLocation,
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1E293B), letterSpacing: 0.5),
+                      ),
                     ),
                   ],
                 ),
@@ -718,7 +787,7 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
-                                    _locationStatus,
+                                    _locationStatus ?? l10n.citizenReportLocationUnset,
                                     style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -736,10 +805,25 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
                             icon: _isAcquiringLocation
                                 ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                                 : const Icon(Icons.gps_fixed_rounded, size: 14),
-                            label: const Text('Acquire GPS', style: TextStyle(fontSize: 11)),
+                            label: Text(l10n.citizenReportAcquireGps, style: const TextStyle(fontSize: 11)),
                             onPressed: _isAcquiringLocation ? null : _acquireGpsLocation,
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 10),
+                      DrainXMapWidget(
+                        height: 200,
+                        mapController: _mapController,
+                        initialCenter: _selectedMapPoint ?? DrainXMapWidget.defaultCenter,
+                        initialZoom: _selectedMapPoint != null ? 16.0 : 13.5,
+                        currentLocation: _currentGpsPoint,
+                        selectedLocation: _selectedMapPoint,
+                        onTap: (point) => _selectLocationOnMap(point),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        l10n.citizenReportMapTapHint,
+                        style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
                       ),
                       const SizedBox(height: 10),
                       Row(
@@ -748,8 +832,8 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
                             child: TextFormField(
                               controller: _latController,
                               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                              validator: Validators.validateLatitude,
-                              decoration: const InputDecoration(labelText: 'Latitude (°N)', contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
+                              validator: (v) => Validators.validateLatitude(v, l10n: l10n),
+                              decoration: InputDecoration(labelText: l10n.citizenReportLatitudeLabel, contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
                               style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
                             ),
                           ),
@@ -758,8 +842,8 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
                             child: TextFormField(
                               controller: _lngController,
                               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                              validator: Validators.validateLongitude,
-                              decoration: const InputDecoration(labelText: 'Longitude (°E)', contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
+                              validator: (v) => Validators.validateLongitude(v, l10n: l10n),
+                              decoration: InputDecoration(labelText: l10n.citizenReportLongitudeLabel, contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8)),
                               style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
                             ),
                           ),
@@ -768,10 +852,10 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
                       const SizedBox(height: 10),
                       TextFormField(
                         controller: _landmarkController,
-                        decoration: const InputDecoration(
-                          hintText: 'Landmark reference (e.g. Near St. Inez Bridge, opposite bank)',
-                          labelText: 'Optional Landmark / Cross Street',
-                          contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        decoration: InputDecoration(
+                          hintText: l10n.citizenReportLandmarkHint,
+                          labelText: l10n.citizenReportLandmarkLabel,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                         ),
                         style: const TextStyle(fontSize: 12),
                       ),
@@ -782,8 +866,8 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
                 const SizedBox(height: 10),
 
                 // Common Panaji Basin Hotspots
-                const Text('Reference Location Presets (Panaji Basin Hotspots):', style: TextStyle(fontSize: 10, color: Color(0xFF64748B), fontWeight: FontWeight.w600)),
-                const Text('Selecting a preset enters reference hotspot coordinates (not a live GPS reading).', style: TextStyle(fontSize: 9, color: Color(0xFF94A3B8), fontStyle: FontStyle.italic)),
+                Text(l10n.citizenReportPresetsTitle, style: const TextStyle(fontSize: 10, color: Color(0xFF64748B), fontWeight: FontWeight.w600)),
+                Text(l10n.citizenReportPresetsDisclaimer, style: const TextStyle(fontSize: 9, color: Color(0xFF94A3B8), fontStyle: FontStyle.italic)),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 6,
@@ -798,7 +882,7 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
                         setState(() {
                           _latController.text = (loc['lat'] as double).toStringAsFixed(4);
                           _lngController.text = (loc['lng'] as double).toStringAsFixed(4);
-                          _locationStatus = 'Reference Preset: ${loc['name']} (Manual Selection)';
+                          _locationStatus = l10n.citizenReportPresetSelected(loc['name'] as String);
                         });
                       },
                     );
@@ -811,22 +895,26 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: AppTheme.primaryNavy,
-                            borderRadius: BorderRadius.circular(6),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: AppTheme.primaryNavy,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: const Icon(Icons.edit_note_rounded, size: 16, color: Color(0xFF38BDF8)),
                           ),
-                          child: const Icon(Icons.edit_note_rounded, size: 16, color: Color(0xFF38BDF8)),
-                        ),
-                        const SizedBox(width: 8),
-                        const Text(
-                          '4. HAZARD OBSERVATIONS *',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1E293B), letterSpacing: 0.5),
-                        ),
-                      ],
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              l10n.citizenReportSectionObservations,
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1E293B), letterSpacing: 0.5),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     Text(
                       '${_descController.text.length}/1000',
@@ -840,10 +928,10 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
                   controller: _descController,
                   maxLines: 4,
                   maxLength: 1000,
-                  validator: Validators.validateDescription,
+                  validator: (v) => Validators.validateDescription(v, l10n: l10n),
                   onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(
-                    hintText: 'Describe the blockage, debris, estimated flood depth (e.g. 20cm), culvert status, or any imminent risk to homes or vehicles...',
+                  decoration: InputDecoration(
+                    hintText: l10n.citizenReportDescriptionHint,
                     counterText: '',
                   ),
                 ),
@@ -854,25 +942,29 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: AppTheme.primaryNavy,
-                            borderRadius: BorderRadius.circular(6),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: AppTheme.primaryNavy,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: const Icon(Icons.camera_alt_rounded, size: 16, color: AppTheme.accentCyan),
                           ),
-                          child: const Icon(Icons.camera_alt_rounded, size: 16, color: AppTheme.accentCyan),
-                        ),
-                        const SizedBox(width: 8),
-                        const Text(
-                          '5. PHOTO EVIDENCE',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1E293B), letterSpacing: 0.5),
-                        ),
-                      ],
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              l10n.citizenReportSectionPhotos,
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1E293B), letterSpacing: 0.5),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     Text(
-                      '${_attachedPhotos.length}/3 photos (Max 5MB ea)',
+                      l10n.citizenReportPhotoLimitBadge(_attachedPhotos.length),
                       style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w600),
                     ),
                   ],
@@ -885,7 +977,7 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
                     Expanded(
                       child: OutlinedButton.icon(
                         icon: const Icon(Icons.camera_alt_outlined, size: 16),
-                        label: const Text('Capture Camera', style: TextStyle(fontSize: 11)),
+                        label: Text(l10n.citizenReportCaptureCamera, style: const TextStyle(fontSize: 11)),
                         onPressed: _attachedPhotos.length >= 3 ? null : () => _addEvidencePhoto(isCamera: true),
                       ),
                     ),
@@ -893,7 +985,7 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
                     Expanded(
                       child: OutlinedButton.icon(
                         icon: const Icon(Icons.photo_library_outlined, size: 16),
-                        label: const Text('Device Gallery', style: TextStyle(fontSize: 11)),
+                        label: Text(l10n.citizenReportDeviceGallery, style: const TextStyle(fontSize: 11)),
                         onPressed: _attachedPhotos.length >= 3 ? null : () => _addEvidencePhoto(isCamera: false),
                       ),
                     ),
@@ -935,7 +1027,7 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
                                     style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
                                   ),
                                   Text(
-                                    '$kbSize KB • JPEG',
+                                    l10n.citizenReportPhotoKbMeta(kbSize, 'JPEG'),
                                     style: const TextStyle(color: Colors.white60, fontSize: 9),
                                   ),
                                 ],
@@ -982,15 +1074,17 @@ class _CitizenReportScreenState extends State<CitizenReportScreen> {
                                 child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                               ),
                               const SizedBox(width: 14),
-                              Text(
-                                _submissionStatusMessage ?? 'Submitting report...',
-                                style: const TextStyle(fontSize: 12),
+                              Flexible(
+                                child: Text(
+                                  _submissionStatusMessage ?? l10n.citizenReportSubmitting,
+                                  style: const TextStyle(fontSize: 12),
+                                ),
                               ),
                             ],
                           )
-                        : const Text(
-                            'SUBMIT DRAINAGE REPORT',
-                            style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.8),
+                        : Text(
+                            l10n.citizenReportSubmitButton,
+                            style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.8),
                           ),
                   ),
                 ),

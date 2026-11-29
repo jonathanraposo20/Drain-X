@@ -1993,6 +1993,10 @@ class StateStore:
         search: Optional[str] = None,
         start_date: Optional[datetime] = None,
         end_date: Optional[datetime] = None,
+        min_lat: Optional[float] = None,
+        max_lat: Optional[float] = None,
+        min_lng: Optional[float] = None,
+        max_lng: Optional[float] = None,
         limit: int = 50,
         offset: int = 0,
         is_staff_search: bool = False,
@@ -2051,6 +2055,18 @@ class StateStore:
                 ed = end_date if end_date.tzinfo else end_date.replace(tzinfo=timezone.utc)
                 incidents = [i for i in incidents if i.created_at <= ed]
 
+            if (
+                min_lat is not None
+                and max_lat is not None
+                and min_lng is not None
+                and max_lng is not None
+            ):
+                incidents = [
+                    i for i in incidents
+                    if min_lat <= i.latitude <= max_lat
+                    and min_lng <= i.longitude <= max_lng
+                ]
+
             sorted_incidents = sorted(incidents, key=lambda x: x.created_at, reverse=True)
             total_count = len(sorted_incidents)
             paged = sorted_incidents[offset : offset + limit] if limit > 0 else sorted_incidents[offset:]
@@ -2066,6 +2082,10 @@ class StateStore:
         search: Optional[str] = None,
         start_date: Optional[datetime] = None,
         end_date: Optional[datetime] = None,
+        min_lat: Optional[float] = None,
+        max_lat: Optional[float] = None,
+        min_lng: Optional[float] = None,
+        max_lng: Optional[float] = None,
         limit: Optional[int] = None,
         offset: int = 0,
         is_staff_search: bool = False,
@@ -2080,6 +2100,10 @@ class StateStore:
                 search=search,
                 start_date=start_date,
                 end_date=end_date,
+                min_lat=min_lat,
+                max_lat=max_lat,
+                min_lng=min_lng,
+                max_lng=max_lng,
                 limit=limit if limit is not None else len(self._incidents),
                 offset=offset,
                 is_staff_search=is_staff_search,

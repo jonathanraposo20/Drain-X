@@ -291,3 +291,22 @@ def test_get_photo_security_validations(client: TestClient):
     missing_resp = client.get("/api/v1/incidents/photos/nonexistent_photo_9999.jpg")
     assert missing_resp.status_code == 404
 
+
+@pytest.mark.parametrize("spoofed_source", ["SENSOR", "DEMO"])
+def test_create_incident_prevents_source_spoofing(client: TestClient, spoofed_source: str):
+    payload = {
+        "category": "FLOODING",
+        "description": "Public report attempting to spoof incident source.",
+        "latitude": 15.4950,
+        "longitude": 73.8210,
+        "severity": "HIGH",
+        "source": spoofed_source,
+        "reporter_name": "Public Reporter",
+    }
+    response = client.post("/api/v1/incidents", json=payload)
+    assert response.status_code == 201
+    created = response.json()
+    assert created["source"] == "CITIZEN"
+    assert created["status"] == "REPORTED"
+    assert created["reporter_name"] == "Public Reporter"
+

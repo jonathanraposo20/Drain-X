@@ -1,20 +1,30 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import '../../core/config/api_config.dart';
+import '../../core/auth/auth_service.dart';
+import '../../core/localization/domain_l10n.dart';
+import '../../core/localization/locale_controller.dart';
 import '../../core/network/api_client.dart';
+import '../../core/network/incident_detail_realtime_sync.dart';
+import '../../core/network/incident_stream_service.dart';
 import '../../models/incident.dart';
+import '../../widgets/authenticated_network_image.dart';
 import '../../widgets/severity_badge.dart';
 import '../../widgets/status_badge.dart';
 
 class CitizenReportDetailScreen extends StatefulWidget {
   final String incidentId;
   final ApiClient? apiClient;
+  final AuthService? authService;
+  final IncidentStreamService? streamService;
 
   const CitizenReportDetailScreen({
     super.key,
     required this.incidentId,
     this.apiClient,
+    this.authService,
+    this.streamService,
   });
 
   @override
@@ -23,30 +33,59 @@ class CitizenReportDetailScreen extends StatefulWidget {
 
 class _CitizenReportDetailScreenState extends State<CitizenReportDetailScreen> {
   late final ApiClient _apiClient;
+  late final AuthService _authService;
+  late final IncidentDetailRealtimeSync _realtimeSync;
   Incident? _incident;
   bool _isLoading = true;
   String? _errorMessage;
+  int _fetchGeneration = 0;
 
   @override
   void initState() {
     super.initState();
     _apiClient = widget.apiClient ?? ApiClient();
-    _fetchDetails();
+    _authService = widget.authService ?? AuthService();
+    _realtimeSync = IncidentDetailRealtimeSync(
+      incidentId: widget.incidentId,
+      streamService: widget.streamService,
+      onRefresh: _fetchDetails,
+      isMounted: () => mounted,
+      isDemoMode: () => _authService.isDemo,
+    );
+    unawaited(_initializeAndStartRealtime());
   }
 
-  Future<void> _fetchDetails() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+  Future<void> _initializeAndStartRealtime() async {
+    await _fetchDetails();
+    if (!mounted) return;
+    _realtimeSync.start();
+  }
+
+  @override
+  void dispose() {
+    unawaited(_realtimeSync.dispose());
+    super.dispose();
+  }
+
+  Future<void> _fetchDetails({bool silent = false}) async {
+    final generation = ++_fetchGeneration;
+    if (!silent) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
 
     try {
       final incident = await _apiClient.getIncident(widget.incidentId);
+      if (!mounted || generation != _fetchGeneration) return;
       setState(() {
         _incident = incident;
         _isLoading = false;
+        _errorMessage = null;
       });
     } catch (e) {
+      if (!mounted || silent || generation != _fetchGeneration) return;
       setState(() {
         _errorMessage = e.toString();
         _isLoading = false;
@@ -60,14 +99,14 @@ class _CitizenReportDetailScreenState extends State<CitizenReportDetailScreen> {
     Clipboard.setData(ClipboardData(text: coordStr));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Coordinates "$coordStr" copied to clipboard.'),
+        content: Text(context.l10n.citizenDetailCoordsCopied(coordStr)),
         duration: const Duration(seconds: 2),
       ),
     );
   }
 
   void _showPhotoDialog(String photoPath, int index) {
-    final photoUrl = ApiConfig.resolvePhotoUrl(photoPath);
+    final l10n = context.l10n;
     showDialog(
       context: context,
       builder: (ctx) => Dialog(
@@ -80,7 +119,7 @@ class _CitizenReportDetailScreenState extends State<CitizenReportDetailScreen> {
             AppBar(
               backgroundColor: Colors.transparent,
               elevation: 0,
-              title: Text('Evidence Photo #${index + 1}', style: const TextStyle(fontSize: 14)),
+              title: Text(l10n.citizenDetailPhotoDialogTitle(index + 1), style: const TextStyle(fontSize: 14)),
               actions: [
                 IconButton(
                   icon: const Icon(Icons.close),
@@ -91,28 +130,16 @@ class _CitizenReportDetailScreenState extends State<CitizenReportDetailScreen> {
             Container(
               constraints: const BoxConstraints(maxHeight: 380),
               color: Colors.black,
-              child: Image.network(
-                photoUrl,
+              child: AuthenticatedNetworkImage(
+                photoPath: photoPath,
                 fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) => const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(32),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.broken_image, size: 48, color: Colors.white54),
-                        SizedBox(height: 8),
-                        Text('Image preview unavailable or network offline.', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                      ],
-                    ),
-                  ),
-                ),
+                apiClient: _apiClient,
               ),
             ),
             Padding(
               padding: const EdgeInsets.all(12),
               child: Text(
-                'Source: $photoPath',
+                l10n.citizenDetailPhotoSource(photoPath),
                 style: const TextStyle(color: Colors.white54, fontSize: 10, fontFamily: 'monospace'),
                 textAlign: TextAlign.center,
               ),
@@ -124,6 +151,7 @@ class _CitizenReportDetailScreenState extends State<CitizenReportDetailScreen> {
   }
 
   Widget _buildLifecycleProgress(String currentStatus) {
+    final l10n = context.l10n;
     if (currentStatus == 'REJECTED') {
       return Container(
         padding: const EdgeInsets.all(14),
@@ -132,17 +160,17 @@ class _CitizenReportDetailScreenState extends State<CitizenReportDetailScreen> {
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: const Color(0xFFFECACA)),
         ),
-        child: const Row(
+        child: Row(
           children: [
-            Icon(Icons.cancel_outlined, color: Color(0xFFDC2626), size: 24),
-            SizedBox(width: 10),
+            const Icon(Icons.cancel_outlined, color: Color(0xFFDC2626), size: 24),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('STATUS: REJECTED BY SUPERVISOR', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF991B1B))),
-                  SizedBox(height: 2),
-                  Text('This report was reviewed by municipal triage and determined to be out of scope or invalid.', style: TextStyle(fontSize: 11, color: Color(0xFF7F1D1D))),
+                  Text(l10n.citizenDetailRejectedTitle, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF991B1B))),
+                  const SizedBox(height: 2),
+                  Text(l10n.citizenDetailRejectedDesc, style: const TextStyle(fontSize: 11, color: Color(0xFF7F1D1D))),
                 ],
               ),
             ),
@@ -167,12 +195,16 @@ class _CitizenReportDetailScreenState extends State<CitizenReportDetailScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'MUNICIPAL WORKFLOW LIFECYCLE',
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B), letterSpacing: 0.5),
+              Expanded(
+                child: Text(
+                  l10n.citizenDetailLifecycleTitle,
+                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B), letterSpacing: 0.5),
+                ),
               ),
               Text(
-                'Stage: $currentStatus',
+                l10n.citizenDetailStageLabel(
+                  DomainL10n.incidentStatusLabel(currentStatus, l10n),
+                ),
                 style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
               ),
             ],
@@ -222,12 +254,18 @@ class _CitizenReportDetailScreenState extends State<CitizenReportDetailScreen> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    stages[stageIndex].substring(0, 3),
-                    style: TextStyle(
-                      fontSize: 9,
-                      fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
-                      color: isCurrent ? const Color(0xFF0284C7) : const Color(0xFF64748B),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 54),
+                    child: Text(
+                      DomainL10n.incidentStatusLabel(stages[stageIndex], l10n),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 8.5,
+                        fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
+                        color: isCurrent ? const Color(0xFF0284C7) : const Color(0xFF64748B),
+                      ),
                     ),
                   ),
                 ],
@@ -241,15 +279,21 @@ class _CitizenReportDetailScreenState extends State<CitizenReportDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final dateFormat = DateFormat('yyyy-MM-dd HH:mm');
+    final l10n = context.l10n;
+    final dateLocale = DomainL10n.safeDateFormatLocale(context);
+    final dateFormat = DateFormat('yyyy-MM-dd HH:mm', dateLocale);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_incident != null ? 'Ticket: ${_incident!.id}' : 'Incident Details'),
+        title: Text(
+          _incident != null
+              ? l10n.citizenDetailTicketTitle(_incident!.id)
+              : l10n.citizenDetailFallbackTitle,
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh Status',
+            tooltip: l10n.citizenDetailRefreshTooltip,
             onPressed: _fetchDetails,
           ),
         ],
@@ -269,7 +313,7 @@ class _CitizenReportDetailScreenState extends State<CitizenReportDetailScreen> {
                         const SizedBox(height: 16),
                         ElevatedButton.icon(
                           icon: const Icon(Icons.refresh, size: 16),
-                          label: const Text('Retry'),
+                          label: Text(l10n.retry),
                           onPressed: _fetchDetails,
                         ),
                       ],
@@ -277,7 +321,7 @@ class _CitizenReportDetailScreenState extends State<CitizenReportDetailScreen> {
                   ),
                 )
               : _incident == null
-                  ? const Center(child: Text('Incident not found'))
+                  ? Center(child: Text(l10n.citizenDetailNotFound))
                   : RefreshIndicator(
                       onRefresh: _fetchDetails,
                       child: SingleChildScrollView(
@@ -327,11 +371,14 @@ class _CitizenReportDetailScreenState extends State<CitizenReportDetailScreen> {
                                   ),
                                   const SizedBox(height: 12),
                                   Text(
-                                    IncidentConstants.formatCategory(_incident!.category),
+                                    DomainL10n.incidentCategoryLabel(_incident!.category, l10n),
                                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
                                   ),
                                   const SizedBox(height: 6),
-                                  Row(
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 4,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
                                     children: [
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
@@ -341,13 +388,19 @@ class _CitizenReportDetailScreenState extends State<CitizenReportDetailScreen> {
                                           border: Border.all(color: const Color(0xFF86EFAC)),
                                         ),
                                         child: Text(
-                                          _incident!.source,
+                                          _incident!.isDemo
+                                              ? l10n.sourceDemoSeed
+                                              : _incident!.source.toUpperCase() == 'SENSOR'
+                                                  ? l10n.sourceSensor
+                                                  : l10n.sourceCitizen,
                                           style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF166534)),
                                         ),
                                       ),
-                                      const SizedBox(width: 8),
                                       Text(
-                                        'Reported by ${_incident!.reporterName ?? 'Citizen Anonymous'} • ${dateFormat.format(_incident!.createdAt.toLocal())}',
+                                        l10n.citizenDetailReportedByAt(
+                                          _incident!.reporterName ?? l10n.citizenAnonymous,
+                                          dateFormat.format(_incident!.createdAt.toLocal()),
+                                        ),
                                         style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                                       ),
                                     ],
@@ -375,9 +428,9 @@ class _CitizenReportDetailScreenState extends State<CitizenReportDetailScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
-                                    'CITIZEN OBSERVATIONS',
-                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                                  Text(
+                                    l10n.citizenDetailObservationsTitle,
+                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
                                   ),
                                   const SizedBox(height: 8),
                                   Text(
@@ -404,7 +457,7 @@ class _CitizenReportDetailScreenState extends State<CitizenReportDetailScreen> {
                                       ),
                                       TextButton.icon(
                                         icon: const Icon(Icons.copy_rounded, size: 14),
-                                        label: const Text('Copy Coords', style: TextStyle(fontSize: 11)),
+                                        label: Text(l10n.citizenDetailCopyCoords, style: const TextStyle(fontSize: 11)),
                                         onPressed: _copyCoordinatesToClipboard,
                                       ),
                                     ],
@@ -430,21 +483,21 @@ class _CitizenReportDetailScreenState extends State<CitizenReportDetailScreen> {
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
-                                      const Text(
-                                        'PHOTOGRAPHIC EVIDENCE',
-                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                                      Text(
+                                        l10n.citizenDetailEvidenceTitle,
+                                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
                                       ),
                                       Text(
-                                        '${_incident!.photos.length} image(s)',
+                                        l10n.citizenDetailImageCount(_incident!.photos.length),
                                         style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w600),
                                       ),
                                     ],
                                   ),
                                   const SizedBox(height: 12),
                                   if (_incident!.photos.isEmpty)
-                                    const Text(
-                                      'No photographic evidence attached to this report.',
-                                      style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8), fontStyle: FontStyle.italic),
+                                    Text(
+                                      l10n.citizenDetailNoPhotos,
+                                      style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8), fontStyle: FontStyle.italic),
                                     )
                                   else
                                     SizedBox(
@@ -454,7 +507,6 @@ class _CitizenReportDetailScreenState extends State<CitizenReportDetailScreen> {
                                         itemCount: _incident!.photos.length,
                                         itemBuilder: (ctx, idx) {
                                           final photoPath = _incident!.photos[idx];
-                                          final photoUrl = ApiConfig.resolvePhotoUrl(photoPath);
                                           return InkWell(
                                             onTap: () => _showPhotoDialog(photoPath, idx),
                                             borderRadius: BorderRadius.circular(8),
@@ -470,21 +522,10 @@ class _CitizenReportDetailScreenState extends State<CitizenReportDetailScreen> {
                                               child: Stack(
                                                 fit: StackFit.expand,
                                                 children: [
-                                                  Image.network(
-                                                    photoUrl,
+                                                  AuthenticatedNetworkImage(
+                                                    photoPath: photoPath,
                                                     fit: BoxFit.cover,
-                                                    errorBuilder: (context, error, stackTrace) {
-                                                      return const Center(
-                                                        child: Column(
-                                                          mainAxisAlignment: MainAxisAlignment.center,
-                                                          children: [
-                                                            Icon(Icons.broken_image_rounded, color: Colors.white54, size: 28),
-                                                            SizedBox(height: 4),
-                                                            Text('Photo Offline', style: TextStyle(fontSize: 9, color: Colors.white70)),
-                                                          ],
-                                                        ),
-                                                      );
-                                                    },
+                                                    apiClient: _apiClient,
                                                   ),
                                                   Positioned(
                                                     bottom: 4,
@@ -523,9 +564,9 @@ class _CitizenReportDetailScreenState extends State<CitizenReportDetailScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
-                                    'MUNICIPAL FIELD RESPONSE',
-                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                                  Text(
+                                    l10n.citizenDetailMunicipalResponseTitle,
+                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
                                   ),
                                   const SizedBox(height: 12),
                                   Row(
@@ -537,9 +578,9 @@ class _CitizenReportDetailScreenState extends State<CitizenReportDetailScreen> {
                                         child: Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            const Text('Assigned Response Crew:', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                                            Text(l10n.citizenDetailAssignedCrewLabel, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
                                             Text(
-                                              _incident!.assignedTo ?? 'Awaiting municipal crew assignment',
+                                              _incident!.assignedTo ?? l10n.citizenDetailAwaitingCrew,
                                               style: TextStyle(
                                                 fontSize: 13,
                                                 fontWeight: FontWeight.bold,
@@ -561,11 +602,11 @@ class _CitizenReportDetailScreenState extends State<CitizenReportDetailScreen> {
                                         child: Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            const Text('Municipal Dispatch Notes:', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                                            Text(l10n.citizenDetailDispatchNotesLabel, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
                                             Text(
                                               (_incident!.municipalNotes?.trim().isNotEmpty ?? false)
                                                   ? _incident!.municipalNotes!
-                                                  : 'No municipal notes logged yet.',
+                                                  : l10n.citizenDetailNoNotes,
                                               style: const TextStyle(fontSize: 12, color: Color(0xFF1E293B)),
                                             ),
                                           ],
