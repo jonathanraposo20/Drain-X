@@ -1,0 +1,18 @@
+# DRAIN-X Phase 3 — Event-Based Data Split Configuration
+
+strategy: "stratified_event_split"
+random_seed: 42
+total_events: 97
+
+target_ratios:
+  train: 0.70
+  validation: 0.15
+  test: 0.15
+
+stratification:
+  description: >
+    Stratify events by crossing profile:
+    - stratum_0: 0 candidate nodes cross (62 events)
+    - stratum_1: >=1 candidate node crosses, excluding rare node 6 (31 events)
+    - stratum_2: node 6 crosses (4 events; all 4 also have crossings at 2, 9, 10, 11)
+    This guarantees positive crossing events and rare node-6 representation in every partition.

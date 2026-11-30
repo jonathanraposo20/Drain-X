@@ -1,0 +1,39 @@
+feature,unit,type,lookback_min,source_columns,definition
+water_level_m,m,temporal,0,1d_nodes_dynamic_all.water_level,Current 1D node water surface elevation in meters
+invert_elevation_m,m,static,0,1d_nodes_static.invert_elevation,Lowest internal node elevation in meters
+surface_elevation_m,m,static,0,1d_nodes_static.surface_elevation,Ground/surcharge threshold elevation in meters
+node_depth_m,m,static,0,1d_nodes_static.depth,Vertical depth from surface to invert in meters
+freeboard_m,m,temporal,0,"surface_elevation_m, water_level_m",Remaining vertical clearance before surcharge (surface - water_level)
+fill_ratio,dimensionless,temporal,0,"water_level_m, invert_elevation_m, node_depth_m",Normalized depth ratio (water_level - invert) / depth
+wl_change_5m_m,m,temporal,5,water_level_m,Water level change over previous 5 minutes (1 step)
+wl_change_15m_m,m,temporal,15,water_level_m,Water level change over previous 15 minutes (3 steps)
+wl_change_30m_m,m,temporal,30,water_level_m,Water level change over previous 30 minutes (6 steps)
+wl_rate_15m_m_per_min,m/min,temporal,15,wl_change_15m_m,Average water level rising rate over previous 15 minutes
+wl_accel_15m_m_per_min2,m/min^2,temporal,30,wl_rate_15m_m_per_min,Change in 15-min rising rate over previous 15 minutes
+rain_inc_mm,mm,temporal,0,2d_nodes_dynamic_all.rainfall,Event-uniform rainfall depth increment in current 5-min step
+rain_intensity_mm_hr,mm/hr,temporal,0,rain_inc_mm,Instantaneous 5-min rainfall intensity (rain_inc_mm * 12)
+rain_cum_15m_mm,mm,temporal,15,rain_inc_mm,Causal rolling rainfall accumulation over previous 15 minutes
+rain_cum_30m_mm,mm,temporal,30,rain_inc_mm,Causal rolling rainfall accumulation over previous 30 minutes
+rain_cum_60m_mm,mm,temporal,60,rain_inc_mm,Causal rolling rainfall accumulation over previous 60 minutes
+rain_cum_120m_mm,mm,temporal,120,rain_inc_mm,Causal rolling rainfall accumulation over previous 120 minutes
+outgoing_flow_lps,L/s,temporal,0,"1d_edges_dynamic_all.flow, 1d_edge_index",Sum of flow in outgoing 1D pipe(s) from node
+incoming_flow_lps,L/s,temporal,0,"1d_edges_dynamic_all.flow, 1d_edge_index",Sum of flow in incoming 1D pipe(s) to node (0 for Start nodes)
+net_inflow_lps,L/s,temporal,0,"incoming_flow_lps, outgoing_flow_lps",Net 1D pipe inflow (incoming - outgoing)
+outgoing_flow_change_15m_lps,L/s,temporal,15,outgoing_flow_lps,Change in outgoing flow over previous 15 minutes
+outgoing_flow_change_30m_lps,L/s,temporal,30,outgoing_flow_lps,Change in outgoing flow over previous 30 minutes
+outgoing_flow_trend_15m_lps_per_min,L/(s*min),temporal,15,outgoing_flow_change_15m_lps,Outgoing flow rate of change over previous 15 minutes
+outgoing_flow_trend_30m_lps_per_min,L/(s*min),temporal,30,outgoing_flow_change_30m_lps,Outgoing flow rate of change over previous 30 minutes
+incoming_flow_change_15m_lps,L/s,temporal,15,incoming_flow_lps,Change in incoming flow over previous 15 minutes
+incoming_flow_change_30m_lps,L/s,temporal,30,incoming_flow_lps,Change in incoming flow over previous 30 minutes
+base_area_m2,m^2,static,0,1d_nodes_static.base_area,Node storage cross-sectional base area in m^2
+node_has_drop_inlet,binary,static,0,Nodes_1D.dbf.NodeStatus,"1 if node has a surface drop inlet, 0 otherwise"
+is_start_node,binary,static,0,Nodes_1D.dbf.NodeType,"1 if upstream Start node (no incoming 1D pipe), 0 if Junction"
+in_pipe_count,count,static,0,1d_edge_index,Number of incoming 1D pipes connected to node
+out_pipe_length_m,m,static,0,1d_edges_static.length,Mean length of outgoing 1D pipe(s) in meters
+out_pipe_diameter_m,m,static,0,1d_edges_static.diameter,Mean diameter of outgoing 1D pipe(s) in meters
+out_pipe_slope,m/m,static,0,1d_edges_static.slope,Mean longitudinal bed slope of outgoing 1D pipe(s)
+out_pipe_roughness,s*ft^-1/3,static,0,1d_edges_static.roughness,Manning roughness coefficient of outgoing 1D pipe(s)
+in_pipe_diameter_m,m,static,0,1d_edges_static.diameter,Mean diameter of incoming 1D pipe(s) (0.0 if Start node)
+in_pipe_slope,m/m,static,0,1d_edges_static.slope,Mean slope of incoming 1D pipe(s) (0.0 if Start node)
+coupled_2d_area_m2,m^2,static,0,"1d2d_connections, 2d_nodes_static.area",Surface area of coupled 2D cell in m^2
+coupled_2d_flow_accum,count,static,0,"1d2d_connections, 2d_nodes_static.flow_accumulation",Upstream contributing 2D cell index of coupled 2D cell

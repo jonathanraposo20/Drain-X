@@ -1,0 +1,36 @@
+file,column,dtype,unit,description,null_count,observed_range
+StaticFiles/1d_nodes_static.csv,node_idx,int64,-,Unique 1D node identifier (0..16),0,0..16
+StaticFiles/1d_nodes_static.csv,position_x,float64,ft,Planimetric X coordinate (NAD83 TN StatePlane),0,802092.3..802565.4
+StaticFiles/1d_nodes_static.csv,position_y,float64,ft,Planimetric Y coordinate (NAD83 TN StatePlane),0,349133.2..350028.9
+StaticFiles/1d_nodes_static.csv,depth,float64,ft,Surface-to-invert vertical depth,0,0.470..9.902
+StaticFiles/1d_nodes_static.csv,invert_elevation,float64,ft,Lowest internal node elevation,0,286.600..348.426
+StaticFiles/1d_nodes_static.csv,surface_elevation,float64,ft,Ground / terrain elevation at node,0,287.070..350.850
+StaticFiles/1d_nodes_static.csv,base_area,float64,ft2,Node storage cross-sectional base area,0,0.0..50.24
+StaticFiles/1d_edges_static.csv,edge_idx,int64,-,Unique 1D pipe/link identifier (0..15),0,0..15
+StaticFiles/1d_edges_static.csv,relative_position_x,float64,ft,Downstream minus upstream X offset,0,-110.85..70.22
+StaticFiles/1d_edges_static.csv,relative_position_y,float64,ft,Downstream minus upstream Y offset,0,-215.06..57.64
+StaticFiles/1d_edges_static.csv,length,float64,ft,Physical pipe length,0,12.86..237.41
+StaticFiles/1d_edges_static.csv,diameter,float64,ft,Internal circular pipe diameter,0,1.25..2.50
+StaticFiles/1d_edges_static.csv,shape,float64,-,Encoded cross-section shape (0.0 = circular),0,0.0
+StaticFiles/1d_edges_static.csv,roughness,float64,s ft^-1/3,Manning's roughness coefficient n,0,0.02
+StaticFiles/1d_edges_static.csv,slope,float64,-,Longitudinal pipe bed slope,0,0.0148..0.1886
+StaticFiles/1d_edge_index.csv,edge_idx;from_node;to_node,int64,-,1D directed graph edge connectivity,0,0..16
+StaticFiles/1d2d_connections.csv,connection_idx;node_1d;node_2d,int64,-,1D-2D coupling pairs (16 connections),0,node_1d:0..15; node_2d:503..3669
+StaticFiles/2d_nodes_static.csv,node_idx,int64,-,"Unique 2D cell/node ID (0..3703 internal, 3704..3715 boundary)",0,0..3715
+StaticFiles/2d_nodes_static.csv,position_x,float64,ft,Cell centroid X coordinate,0,801651.6..803926.6
+StaticFiles/2d_nodes_static.csv,position_y,float64,ft,Cell centroid Y coordinate,0,348532.4..350382.4
+StaticFiles/2d_nodes_static.csv,area,float64,ft2,Surface cell area,0,17.7..1218.6
+StaticFiles/2d_nodes_static.csv,roughness,float64,s ft^-1/3,Surface Manning's n,0,0.06..0.10
+StaticFiles/2d_nodes_static.csv,min_elevation,float64,ft,Minimum terrain elevation in cell (NaN for 12 boundary nodes),12,292.93..359.84
+StaticFiles/2d_nodes_static.csv,centre_elevation,float64,ft,DEM elevation at cell centroid,0,293.19..360.22
+StaticFiles/2d_nodes_static.csv,aspect,float64,degrees,Steepest slope direction,0,0..359.93
+StaticFiles/2d_nodes_static.csv,curvature,float64,ft^-1,Surface concavity/convexity,0,-0.005..0.00525
+StaticFiles/2d_nodes_static.csv,flow_accumulation,int64,-,Upstream contributing area index,0,1..31
+StaticFiles/2d_edges_static.csv,edge_idx;relative_position_x;relative_position_y;face_length;length;slope,int64/float64,-/ft/-,"2D cell-to-cell face geometry & slope (7,935 edges)",0,-
+StaticFiles/2d_edge_index.csv,edge_idx;from_node;to_node,int64,-,"2D directed graph edge connectivity (7,935 edges)",0,0..3715
+DynamicFiles/train/event_*/timesteps.csv,timestep_idx,int64,-,0-based simulation step index,0,0..492
+DynamicFiles/train/event_*/timesteps.csv,timestamp,string (ISO-like),UTC/local,Simulation timestamp at fixed 5-minute intervals,0,2025-10-02 00:00:00+
+DynamicFiles/train/event_*/1d_nodes_dynamic_all.csv,timestep;node_idx;water_level,int64;int64;float64,ft (water_level),1D node water surface elevation (NOTE: inlet_flow not present in Model_01),0,286.60..347.95
+DynamicFiles/train/event_*/1d_edges_dynamic_all.csv,timestep;edge_idx;flow,int64;int64;float64,ft3/s (flow),Signed 1D pipe discharge (NOTE: velocity not present in Model_01),0,-0.179..46.599
+DynamicFiles/train/event_*/2d_nodes_dynamic_all.csv,timestep;node_idx;rainfall;water_level,int64;int64;float64;float64,in/5min; ft,2D cell rainfall depth per 5-min step & water surface elevation (NOTE: water_volume not present),0,rain: 0..0.4087; wl: 293.2..362.1
+DynamicFiles/train/event_*/2d_edges_dynamic_all.csv,timestep;edge_idx;flow,int64;int64;float64,ft3/s (flow),Signed 2D inter-cell discharge (NOTE: velocity not present in Model_01),0,-56.994..41.464

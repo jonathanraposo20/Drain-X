@@ -1,0 +1,9 @@
+workflow_id,workflow_name,status,evidence
+WF-A-Light_Rain,Predefined Light Rain + Node 2 + edit step 23 + submit,PASS (caveat: uses placeholder hydraulic defaults),"orig=1.2277, edited=1.5 -> HIGH (~54.9 min)"
+WF-A-Moderate_Rain,Predefined Moderate Rain + Node 2 + edit step 23 + submit,PASS (caveat: uses placeholder hydraulic defaults),"orig=1.016, edited=1.5 -> HIGH (~52.5 min)"
+WF-A-Heavy_Rain,Predefined Heavy Rain + Node 2 + edit step 23 + submit,PASS (caveat: uses placeholder hydraulic defaults),"orig=2.9633, edited=1.5 -> HIGH (~40.3 min)"
+WF-B-Manual_Node9,Manual Input + Node 9 (Start node hides incoming flow) + submit,PASS,"incoming_flow_hidden=True -> HIGH (~39.6 min)"
+WF-C-Node6_Advisory,Node 6 selection shows Advisory-Only banner & response,PASS,"Node 6 Advisory-Only Warning visible"
+WF-C-Already_Surcharged,Water level >= surface elevation (91.25m on Node 6),PASS,"ALREADY SURCHARGED badge rendered"
+WF-C-Empty_NaN_Value,Cleared numeric water-level field rejected client-side,PASS,"All water-level values must be finite numbers in meters."
+WF-C-Backend_Unavailable,Backend stopped -> Vite proxy 503 -> graceful UI error,PASS,"Displayed PREDICTION FAILED + backend unavailable detail"

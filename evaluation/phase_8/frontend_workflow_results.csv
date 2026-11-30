@@ -1,0 +1,8 @@
+step_id,category,workflow_step,browser_e2e_status,vitest_rtl_status,evidence
+A1,Navigation,ML Model nav item visible,BLOCKED,PASS,"Browser E2E blocked by supabase.ts throwing Missing Supabase environment variables in App.tsx -> AuthContext.tsx; Header.tsx button verified in mlPredictor.test.tsx"
+A2,Navigation,Open ML Predictor & verify /ml-predictor URL,BLOCKED,PASS,"Browser E2E blocked by missing VITE_SUPABASE_URL/VITE_SUPABASE_ANON_KEY; App.tsx pushState/popstate verified by code inspection & tsc"
+A3,Navigation,Navigate back to SCADA Twin,BLOCKED,PASS,"Header.tsx SCADA TWIN callback verified in mlPredictor.test.tsx"
+B1,ModelInfo,Model name/status/horizon/dataset/version/disclaimer,BLOCKED,PASS,"Verified in mlPredictor.test.tsx (2 & 12) and MLModelInformation.tsx"
+C1,Scenario,Light/Moderate/Heavy presets populate & remain editable,BLOCKED,PASS,"Verified in mlPredictor.test.tsx (4 & 5) against DEFAULT_RAINFALL_PRESETS"
+D1,InputForm,SI units/node select/Node 6 warning/negative rain validation,BLOCKED,PASS,"Verified in mlPredictor.test.tsx (3 & 11) and MLInputForm.tsx"
+E1,HistoryUX,Loading state/duplicate prevention/history/clear history/API error,BLOCKED,PASS,"Verified in mlPredictor.test.tsx (6-14); no database writes"

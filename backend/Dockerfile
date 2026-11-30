@@ -1,5 +1,7 @@
 # Multi-stage production Dockerfile for DRAIN-X FastAPI backend
-FROM python:3.12-slim as builder
+# Build context MUST be the repository root:
+#   docker build -f backend/Dockerfile -t drainx-backend .
+FROM python:3.12-slim AS builder
 
 WORKDIR /build
 
@@ -11,13 +13,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
+COPY backend/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir --user -r requirements.txt
 
 # Final runner stage
-FROM python:3.12-slim as runner
+FROM python:3.12-slim AS runner
 
-WORKDIR /app
+WORKDIR /app/backend
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -33,7 +35,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN groupadd -g 1001 drainx && useradd -u 1001 -g drainx -m -s /bin/bash drainx
 
 COPY --from=builder /root/.local /home/drainx/.local
-COPY --chown=drainx:drainx . /app/
+
+# Backend application
+COPY --chown=drainx:drainx backend/app /app/backend/app
+
+# Minimal frozen Phase 5.5 ML artifacts and required unpickling module
+COPY --chown=drainx:drainx ml/src/__init__.py /app/ml/src/__init__.py
+COPY --chown=drainx:drainx ml/src/refine_regressor.py /app/ml/src/refine_regressor.py
+COPY --chown=drainx:drainx ml/src/model_comparison.py /app/ml/src/model_comparison.py
+COPY --chown=drainx:drainx ml/models/phase_5_5/selected/classifier.joblib /app/ml/models/phase_5_5/selected/classifier.joblib
+COPY --chown=drainx:drainx ml/models/phase_5_5/selected/regressor.joblib /app/ml/models/phase_5_5/selected/regressor.joblib
+COPY --chown=drainx:drainx ml/models/phase_5_5/selected/inference_config.json /app/ml/models/phase_5_5/selected/inference_config.json
 
 USER drainx
 

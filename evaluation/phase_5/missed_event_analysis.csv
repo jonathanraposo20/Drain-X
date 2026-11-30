@@ -1,0 +1,1 @@
+partition,event_id,node_id,is_crossing_series,n_obs,n_pos_obs,n_neg_obs,actual_crossing_time_min,first_pos_obs_time_min,detected,n_warn_obs,n_warn_before_120m_horizon,first_warning_time_min,lead_time_min,first_pos_warning_time_min,lead_time_in_horizon_min,useful_15m,useful_30m,useful_60m,useful_90m,max_prob

@@ -1,0 +1,14 @@
+# Phase 10.8 — Prioritized Gap Analysis
+
+| ID | Priority | File Path | Problem | Evidence | User Impact | Recommended Correction | Dependencies |
+|---|---|---|---|---|---|---|---|
+| `P1-01` | **P1 (High)** | `frontend/src/pages/MLPredictor.tsx`, `backend/app/services/ml_static_nodes.py` | Presets only update rainfall; water-level & flow stay on synthetic rising defaults (`8–32 L/s`). | `WF-A-Light_Rain` (`event_35`, non-flooding) predicted `HIGH (~54.9 min)` due to rising default WL. | Misleading risk results when testing Light/Moderate presets. | Add node-specific 7-step training-event hydraulic profiles (`water_level`, `outgoing_flow`, `incoming_flow`) to each preset. | `ml/processed/train/classification_dataset.csv` |
+| `P1-02` | **P1 (High)** | `frontend/src/components/ml/MLInputForm.tsx` | 45 raw numeric boxes & absolute elevation meters (`90.4–93.6 m`) are tedious for manual entry. | Manual inspection of `MLInputForm.tsx`. | High friction for non-technical users. | Add uniform rainfall quick-fill helper, collapsible 24-step grid, and depth-above-invert helper/readout. | None |
+| `P2-01` | **P2 (Medium)** | `frontend/src/api/mlPredictionService.ts` | `fetch()` has no `AbortController` timeout. | Code inspection (`mlRequest`). | UI could hang in `Running Inference...` on stalled network. | Add 15s `AbortController` timeout and clear timeout error. | None |
+| `P2-02` | **P2 (Medium)** | `frontend/src/pages/MLPredictor.tsx` | `validationError` is not cleared when user edits corrected input. | Code inspection (`onChangeRainfallStep` etc.). | Stale red error remains visible while fixing input. | Clear `validationError` on any input change. | None |
+| `P2-03` | **P2 (Medium)** | `frontend/src/pages/MLPredictor.tsx` | `getMetadata()` failure is silently swallowed (`.catch(() => {})`). | `MLPredictor.tsx` lines 55–57. | User unaware if backend metadata endpoint is down. | Show subtle non-blocking warning banner when metadata falls back to defaults. | None |
+| `P2-04` | **P2 (Medium)** | `frontend/src/pages/MLPredictor.tsx` | No visual chart of 120-min rainfall or 30-min water-level trend. | `recharts` installed but unused on ML page. | Harder to interpret input trajectory at a glance. | Add compact `recharts` rainfall & water-level vs. surface-elevation chart. | `recharts` |
+| `P3-01` | **P3 (Low)** | `backend/app/api/v1/ml_prediction.py` | Uses deprecated `HTTP_422_UNPROCESSABLE_ENTITY`. | `StarletteDeprecationWarning` in pytest/uvicorn logs. | Log noise only. | Replace with `HTTP_422_UNPROCESSABLE_CONTENT`. | FastAPI/Starlette |
+| `P3-02` | **P3 (Low)** | `frontend/src/tests/` | No dedicated `mlPredictionService.test.ts`. | Directory listing of `frontend/src/tests/`. | Client-side validator branches untested directly. | Add `mlPredictionService.test.ts`. | Vitest |
+
+*(Zero **P0 Critical** blockers were found: the ML Predictor already produces valid real-backend predictions end-to-end.)*

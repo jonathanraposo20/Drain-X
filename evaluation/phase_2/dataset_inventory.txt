@@ -1,0 +1,59 @@
+URBANFLOODBENCH MODEL_01 - DATASET INVENTORY
+==========================================
+Processed Root: C:\Drain-X\datasets\processed\model_01
+Raw Archives (C:\Drain-X\datasets\raw\Model_01):
+  - StaticFiles.zip  : 200,160 bytes (8 entries, CRC test: PASS)
+  - Shapefiles.zip   : 556,795 bytes (31 entries, CRC test: PASS)
+  - DynamicFiles.zip : 2,250,751,951 bytes (1,168 entries incl. __MACOSX, CRC test: PASS)
+  - README.pdf       : 267,478 bytes (UrbanFloodBench Full Dataset README v1.0)
+
+Extracted File Counts & Sizes by Directory:
+Total Extracted Files: 522
+Total Extracted Size : 7,995,446,062 bytes (7.446 GiB)
+
+StaticFiles/ (7 CSV files):
+  StaticFiles/1d2d_connections.csv      |        184 B |    16 rows x  3 cols
+  StaticFiles/1d_edge_index.csv         |        141 B |    16 rows x  3 cols
+  StaticFiles/1d_edges_static.csv       |      1,809 B |    16 rows x  8 cols
+  StaticFiles/1d_nodes_static.csv       |        950 B |    17 rows x  7 cols
+  StaticFiles/2d_edge_index.csv         |    113,309 B |  7935 rows x  3 cols
+  StaticFiles/2d_edges_static.csv       |    296,437 B |  7935 rows x  6 cols
+  StaticFiles/2d_nodes_static.csv       |    282,575 B |  3716 rows x 10 cols
+
+Shapefiles/Shapefiles/ (29 files across 5 vector layers):
+  Shapefiles/Shapefiles/Links_1D.dbf                   |      6,258 B
+  Shapefiles/Shapefiles/Links_1D.prj                   |        544 B
+  Shapefiles/Shapefiles/Links_1D.shp                   |      1,540 B
+  Shapefiles/Shapefiles/Links_1D.shx                   |        228 B
+  Shapefiles/Shapefiles/Links_2D.cpg                   |          5 B
+  Shapefiles/Shapefiles/Links_2D.dbf                   |  1,198,443 B
+  Shapefiles/Shapefiles/Links_2D.prj                   |        544 B
+  Shapefiles/Shapefiles/Links_2D.shp                   |    698,380 B
+  Shapefiles/Shapefiles/Links_2D.shx                   |     63,580 B
+  Shapefiles/Shapefiles/Mesh_2D.cpg                    |          5 B
+  Shapefiles/Shapefiles/Mesh_2D.dbf                    |    300,250 B
+  Shapefiles/Shapefiles/Mesh_2D.prj                    |        544 B
+  Shapefiles/Shapefiles/Mesh_2D.qmd                    |      3,031 B
+  Shapefiles/Shapefiles/Mesh_2D.shp                    |    527,636 B
+  Shapefiles/Shapefiles/Mesh_2D.shx                    |     29,732 B
+  Shapefiles/Shapefiles/Node1D_to_Node2D_Links.cpg     |          5 B
+  Shapefiles/Shapefiles/Node1D_to_Node2D_Links.dbf     |        690 B
+  Shapefiles/Shapefiles/Node1D_to_Node2D_Links.prj     |        544 B
+  Shapefiles/Shapefiles/Node1D_to_Node2D_Links.shp     |      1,508 B
+  Shapefiles/Shapefiles/Node1D_to_Node2D_Links.shx     |        228 B
+  Shapefiles/Shapefiles/Nodes_1D.dbf                   |      5,691 B
+  Shapefiles/Shapefiles/Nodes_1D.prj                   |        544 B
+  Shapefiles/Shapefiles/Nodes_1D.shp                   |        576 B
+  Shapefiles/Shapefiles/Nodes_1D.shx                   |        236 B
+  Shapefiles/Shapefiles/Nodes_2D.cpg                   |          5 B
+  Shapefiles/Shapefiles/Nodes_2D.dbf                   |    724,846 B
+  Shapefiles/Shapefiles/Nodes_2D.prj                   |        544 B
+  Shapefiles/Shapefiles/Nodes_2D.shp                   |    104,148 B
+  Shapefiles/Shapefiles/Nodes_2D.shx                   |     29,828 B
+
+DynamicFiles/train/ (97 events x 5 CSVs = 485 files):
+  Total 1d_nodes_dynamic_all.csv rows : 459,527
+  Total 1d_edges_dynamic_all.csv rows : 432,496
+  Total 2d_nodes_dynamic_all.csv rows : 100,447,196
+  Total 2d_edges_dynamic_all.csv rows : 214,490,985
+  Total timesteps.csv rows            : 27,031

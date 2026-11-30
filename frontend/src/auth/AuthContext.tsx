@@ -1,4 +1,3 @@
-
 import React, {
   createContext,
   useContext,
@@ -7,7 +6,11 @@ import React, {
   type ReactNode,
 } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
-import { supabase } from '../lib/supabase';
+import {
+  isSupabaseConfigured,
+  SUPABASE_CONFIG_ERROR_MESSAGE,
+  supabase,
+} from '../lib/supabase';
 import { setAuthToken } from '../api/client';
 
 interface AuthContextType {
@@ -15,6 +18,8 @@ interface AuthContextType {
   user: User | null;
   role: string;
   loading: boolean;
+  isConfigured: boolean;
+  configError: string | null;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -25,9 +30,16 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {
   const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
 
   useEffect(() => {
+    if (!supabase) {
+      setSession(null);
+      setAuthToken(null);
+      setLoading(false);
+      return;
+    }
+
     let mounted = true;
 
     const {
@@ -63,6 +75,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
   }, []);
 
   const signIn = async (email: string, password: string) => {
+    if (!supabase) {
+      throw new Error(SUPABASE_CONFIG_ERROR_MESSAGE);
+    }
+
     const { error } = await supabase.auth.signInWithPassword({
       email,
       password,
@@ -72,6 +88,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
   };
 
   const signOut = async () => {
+    if (!supabase) {
+      throw new Error(SUPABASE_CONFIG_ERROR_MESSAGE);
+    }
+
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
   };
@@ -87,6 +107,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
         user: session?.user ?? null,
         role,
         loading,
+        isConfigured: isSupabaseConfigured,
+        configError: isSupabaseConfigured ? null : SUPABASE_CONFIG_ERROR_MESSAGE,
         signIn,
         signOut,
       }}

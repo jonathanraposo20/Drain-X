@@ -1,0 +1,23 @@
+scenario_id,scenario,input_source,expected_result,actual_result,http_status,status,evidence
+S01,Valid manual input Node 2,Live API + training preset rain,Valid model response,threshold_status=BELOW_THRESHOLD risk_band=NO_VALID_WARNING score=0.2762,200,PASS,phase8_e2e_results.json (ml-pred-61fbe997761b)
+S02,Valid manual input Node 9,Live API + training preset rain,Valid model response,threshold_status=WARNING_ACTIVE ttf=70.28 risk_band=MODERATE score=0.3439,200,PASS,phase8_e2e_results.json (ml-pred-f69d139da286)
+S03,Valid manual input Node 10,Live API + training preset rain,Valid model response,threshold_status=WARNING_ACTIVE ttf=70.28 risk_band=MODERATE score=0.3424,200,PASS,phase8_e2e_results.json (ml-pred-666099d64b80)
+S04,Valid manual input Node 11,Live API + training preset rain,Valid model response,threshold_status=BELOW_THRESHOLD risk_band=NO_VALID_WARNING score=0.2817,200,PASS,phase8_e2e_results.json (ml-pred-817b55c15d02)
+S05,Valid manual input Node 6,Live API + Heavy Rain preset,Advisory-only result,node_reliability_status=ADVISORY_ONLY risk_band=NO_VALID_WARNING score=0.1141,200,PASS,phase8_e2e_results.json (ml-pred-a3b2c232ae2c)
+S06,Light Rain preset,Live API (event_35 rain),Valid editable scenario,threshold_status=WARNING_ACTIVE ttf=74.64 risk_band=MODERATE score=0.3039,200,PASS,phase8_e2e_results.json (ml-pred-d9a826172d4b)
+S07,Moderate Rain preset,Live API (event_23 rain),Valid editable scenario,threshold_status=BELOW_THRESHOLD risk_band=NO_VALID_WARNING score=0.2762,200,PASS,phase8_e2e_results.json (ml-pred-01dfc2168cb7)
+S08,Heavy Rain preset,Live API (event_59 rain),Valid editable scenario,threshold_status=WARNING_ACTIVE ttf=30.1 risk_band=HIGH score=0.3221,200,PASS,phase8_e2e_results.json (ml-pred-b9cdab792c64)
+S09,Missing rainfall history,Live API (23 items),Validation error,Pydantic too_short min_length=24,422,PASS,phase8_e2e_results.json
+S10,Missing water-level history,Live API (6 items),Validation error,Pydantic too_short min_length=7,422,PASS,phase8_e2e_results.json
+S11,Missing Junction incoming flow,Live API (Node 2 inc=null),Validation error,Node 2 is a Junction node; incoming_flow_history_lps is required,422,PASS,phase8_e2e_results.json
+S12,Invalid node ID,Live API (node_id=999),HTTP 422,Unsupported node_id=999. Supported nodes: [2 6 9 10 11],422,PASS,phase8_e2e_results.json
+S13,NaN or Infinity,Live API (Infinity in wl),Rejected,water_level_history_m[0] must be a finite number,422,PASS,phase8_e2e_results.json
+S14,Invalid timestep/order,Live API (timestep_minutes=10.0),Rejected,timestep_minutes must be 5.0 to match the frozen model,422,PASS,phase8_e2e_results.json
+S15,Insufficient history,Live API (wl/flow len=3),Rejected,Pydantic too_short min_length=7,422,PASS,phase8_e2e_results.json
+S16,Already-surcharged input,Live API (wl >= surface),Correct special status,threshold_status=ALREADY_SURCHARGED risk_band=ALREADY_SURCHARGED ttf=null,200,PASS,phase8_e2e_results.json (ml-pred-c3344364c3b1)
+S17,Missing model artifact,Backend unit test (test_15_and_16),Sanitized service error,Generic 503 detail without filesystem paths,503,PASS,test_ml_prediction.py
+S18,Repeated submission,Frontend Vitest (mlPredictor.test.tsx),No duplicate request,inFlightRef + disabled button prevents 2nd call,N/A,PASS,mlPredictor.test.tsx
+S19,API unavailable,Frontend Vitest (mlPredictor.test.tsx),Graceful frontend error,Renders Prediction Failed alert without fabricating output,N/A,PASS,mlPredictor.test.tsx
+S20,Empty prediction history,Frontend Vitest + MLPredictionHistory,Correct empty state,Session Prediction History (0) rendered,N/A,PASS,MLPredictionHistory.tsx
+S21,Clear prediction history,Frontend Vitest (mlPredictor.test.tsx),History cleared,Clear History resets list to (0),N/A,PASS,mlPredictor.test.tsx
+S22,Browser refresh,Playwright Chromium,Application recovers,Blocked in headless browser by missing VITE_SUPABASE_URL/VITE_SUPABASE_ANON_KEY,N/A,BLOCKED,phase8_e2e_results.json

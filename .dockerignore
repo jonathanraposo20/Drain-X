@@ -1,0 +1,36 @@
+# Git & IDE
+.git/
+.gitignore
+.github/
+.pytest_cache/
+**/.pytest_cache/
+
+# Secrets & local environment files
+**/.env
+**/.env.*
+!**/.env.example
+
+# Virtual environments & Python caches
+.venv/
+**/.venv/
+**/__pycache__/
+**/*.pyc
+
+# Frontend & Mobile (excluded from backend image)
+frontend/
+mobile/
+node_modules/
+
+# Datasets, processed ML splits, candidate models, and evaluation/docs
+datasets/
+ml/processed/
+ml/models/candidate/
+ml/models/selected/
+ml/models/phase_5_5/candidates/
+ml/models/phase_5_5/selected/calibrator.joblib
+ml/tests/
+evaluation/
+docs/
+firmware/
+database/
+**/*.log

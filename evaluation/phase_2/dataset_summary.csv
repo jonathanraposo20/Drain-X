@@ -1,0 +1,19 @@
+group,relative_path,format,file_count,total_size_bytes,total_records,columns,notes
+Static,StaticFiles/1d2d_connections.csv,CSV,1,184,16,connection_idx;node_1d;node_2d,nulls=0
+Static,StaticFiles/1d_edge_index.csv,CSV,1,141,16,edge_idx;from_node;to_node,nulls=0
+Static,StaticFiles/1d_edges_static.csv,CSV,1,1809,16,edge_idx;relative_position_x;relative_position_y;length;diameter;shape;roughness;slope,nulls=0
+Static,StaticFiles/1d_nodes_static.csv,CSV,1,950,17,node_idx;position_x;position_y;depth;invert_elevation;surface_elevation;base_area,nulls=0
+Static,StaticFiles/2d_edge_index.csv,CSV,1,113309,7935,edge_idx;from_node;to_node,nulls=0
+Static,StaticFiles/2d_edges_static.csv,CSV,1,296437,7935,edge_idx;relative_position_x;relative_position_y;face_length;length;slope,nulls=0
+Static,StaticFiles/2d_nodes_static.csv,CSV,1,282575,3716,node_idx;position_x;position_y;area;roughness;min_elevation;centre_elevation;aspect;curvature;flow_accumulation,nulls=12
+Shapefile,Shapefiles/Shapefiles/Links_1D.shp,ESRI Shapefile,4,8570,16,geometry+Links_1D.dbf,geom=PolyLine; CRS=NAD83 StatePlane Tennessee FIPS 4100 Feet
+Shapefile,Shapefiles/Shapefiles/Links_2D.shp,ESRI Shapefile,5,1960952,7935,geometry+Links_2D.dbf,geom=PolyLine; CRS=NAD83 StatePlane Tennessee FIPS 4100 Feet
+Shapefile,Shapefiles/Shapefiles/Mesh_2D.shp,ESRI Shapefile,6,861198,3704,geometry+Mesh_2D.dbf,geom=Polygon; CRS=NAD83 StatePlane Tennessee FIPS 4100 Feet
+Shapefile,Shapefiles/Shapefiles/Node1D_to_Node2D_Links.shp,ESRI Shapefile,5,2975,16,geometry+Node1D_to_Node2D_Links.dbf,geom=PolyLine; CRS=NAD83 StatePlane Tennessee FIPS 4100 Feet
+Shapefile,Shapefiles/Shapefiles/Nodes_1D.shp,ESRI Shapefile,4,7047,17,geometry+Nodes_1D.dbf,geom=Point; CRS=NAD83 StatePlane Tennessee FIPS 4100 Feet
+Shapefile,Shapefiles/Shapefiles/Nodes_2D.shp,ESRI Shapefile,5,859371,3716,geometry+Nodes_2D.dbf,geom=Point; CRS=NAD83 StatePlane Tennessee FIPS 4100 Feet
+Dynamic (97 events),DynamicFiles/train/event_*/1d_nodes_dynamic_all.csv,CSV,97,7169357,459527,timestep;node_idx;water_level,5-min intervals; 0 nulls; 0 duplicates
+Dynamic (97 events),DynamicFiles/train/event_*/1d_edges_dynamic_all.csv,CSV,97,6396253,432496,timestep;edge_idx;flow,5-min intervals; 0 nulls; 0 duplicates
+Dynamic (97 events),DynamicFiles/train/event_*/2d_nodes_dynamic_all.csv,CSV,97,3926576834,100447196,timestep;node_idx;rainfall;water_level,5-min intervals; 0 nulls; 0 duplicates
+Dynamic (97 events),DynamicFiles/train/event_*/2d_edges_dynamic_all.csv,CSV,97,4050253455,214490985,timestep;edge_idx;flow,5-min intervals; 0 nulls; 0 duplicates
+Dynamic (97 events),DynamicFiles/train/event_*/timesteps.csv,CSV,97,640305,27031,timestep_idx;timestamp,5-min intervals; 0 nulls; 0 duplicates

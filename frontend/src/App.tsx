@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { Header } from './components/Header';
+import { Header, DashboardView } from './components/Header';
 import { DigitalTwin } from './components/DigitalTwin';
 import { ScenarioControls } from './components/ScenarioControls';
 import { BenchmarkingPanel } from './components/BenchmarkingPanel';
@@ -9,6 +9,7 @@ import { TelemetrySimulator } from './components/TelemetrySimulator';
 import { UrbanGisDashboard } from './components/gis/UrbanGisDashboard';
 import { HistoricalPlaybackDashboard } from './components/playback/HistoricalPlaybackDashboard';
 import { MunicipalOperationsDashboard } from './components/municipal/MunicipalOperationsDashboard';
+import { MLPredictor } from './pages/MLPredictor';
 import {
   apiClient,
   SimulationStateResponse,
@@ -33,7 +34,31 @@ export const App: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [isTogglingMode, setIsTogglingMode] = useState(false);
   const [resolvingAlertId, setResolvingAlertId] = useState<string | null>(null);
-  const [dashboardView, setDashboardView] = useState<'SCADA_TWIN' | 'HISTORICAL_PLAYBACK' | 'GIS_FLOOD_MAP' | 'MUNICIPAL_OPERATIONS'>('SCADA_TWIN');
+  const [dashboardView, setDashboardView] = useState<DashboardView>(() =>
+    typeof window !== 'undefined' && window.location.pathname === '/ml-predictor'
+      ? 'ML_PREDICTOR'
+      : 'SCADA_TWIN'
+  );
+
+  const handleChangeView = useCallback((view: DashboardView) => {
+    setDashboardView(view);
+    if (typeof window !== 'undefined' && window.history?.pushState) {
+      const targetPath = view === 'ML_PREDICTOR' ? '/ml-predictor' : '/';
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({ view }, '', targetPath);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setDashboardView(
+        window.location.pathname === '/ml-predictor' ? 'ML_PREDICTOR' : 'SCADA_TWIN'
+      );
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
   const [streamStatus, setStreamStatus] = useState<StreamConnectionStatus>('DISCONNECTED');
   const [lastEventTime, setLastEventTime] = useState<Date | null>(null);
   const [dataFreshnessSec, setDataFreshnessSec] = useState<number | null>(null);
@@ -200,7 +225,7 @@ export const App: React.FC = () => {
         onToggleMode={handleToggleMode}
         isToggling={isTogglingMode}
         activeView={dashboardView}
-        onChangeView={setDashboardView}
+        onChangeView={handleChangeView}
         streamStatus={streamStatus}
         dataFreshnessSec={dataFreshnessSec}
       />
@@ -258,6 +283,8 @@ export const App: React.FC = () => {
     </div>
   )
 
+        ) : dashboardView === 'ML_PREDICTOR' ? (
+          <MLPredictor />
         ) : dashboardView === 'GIS_FLOOD_MAP' ? (
           <UrbanGisDashboard
             systemStatus={simState?.system || null}
