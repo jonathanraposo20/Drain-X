@@ -6,6 +6,7 @@ from app.api.v1.alerts import router as alerts_router
 from app.api.v1.simulation import router as simulation_router
 from app.api.v1.incidents import router as incidents_router
 from app.api.v1.devices import router as devices_router
+from app.api.v1.ml_prediction import router as ml_prediction_router
 
 api_v1_router = APIRouter()
 
@@ -16,4 +17,5 @@ api_v1_router.include_router(alerts_router)
 api_v1_router.include_router(simulation_router)
 api_v1_router.include_router(incidents_router)
 api_v1_router.include_router(devices_router)
+api_v1_router.include_router(ml_prediction_router)
 

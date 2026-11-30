@@ -1,0 +1,82 @@
+{
+  "two_stage": {
+    "validation": {
+      "n_samples": 17133,
+      "n_positives": 528,
+      "n_negatives": 16605,
+      "accuracy": 0.9629953890153505,
+      "precision": 0.3778801843317972,
+      "recall": 0.3106060606060606,
+      "f1": 0.340956340956341,
+      "f2": 0.3220738413197172,
+      "tp": 164,
+      "fp": 270,
+      "tn": 16335,
+      "fn": 364,
+      "pr_auc": 0.36284792099083557,
+      "roc_auc": 0.9196800320275931,
+      "brier_score": 0.023936899337754492,
+      "tp_ttf_mae_minutes": 29.144879063193212,
+      "tp_ttf_rmse_minutes": 36.084406896170364,
+      "tp_ttf_r2": 0.029183042764863276,
+      "unavailable_count": 0,
+      "actual_crossing_series": 22,
+      "warned_series": 48,
+      "detected_crossing_series": 22,
+      "false_alarm_series": 26,
+      "actual_crossing_events": 6,
+      "warned_events": 11,
+      "detected_crossing_events": 6,
+      "false_alarm_events": 5
+    },
+    "test": {
+      "n_samples": 15393,
+      "n_positives": 504,
+      "n_negatives": 14889,
+      "accuracy": 0.9478334307802248,
+      "precision": 0.2561174551386623,
+      "recall": 0.3115079365079365,
+      "f1": 0.2811101163831692,
+      "f2": 0.29859262076835297,
+      "tp": 157,
+      "fp": 456,
+      "tn": 14433,
+      "fn": 347,
+      "pr_auc": 0.23581718990335385,
+      "roc_auc": 0.8832202211710574,
+      "brier_score": 0.030718446557461362,
+      "tp_ttf_mae_minutes": 16.703677247040996,
+      "tp_ttf_rmse_minutes": 24.105011413082206,
+      "tp_ttf_r2": 0.07962392344411995,
+      "unavailable_count": 0,
+      "actual_crossing_series": 21,
+      "warned_series": 53,
+      "detected_crossing_series": 21,
+      "false_alarm_series": 32,
+      "actual_crossing_events": 6,
+      "warned_events": 12,
+      "detected_crossing_events": 6,
+      "false_alarm_events": 6
+    }
+  },
+  "event_weighted": {
+    "validation": {
+      "total_events": 15,
+      "positive_events": 6,
+      "mean_event_recall_on_pos_events": 0.3136574074074074,
+      "mean_event_precision_on_pos_events": 0.6470420430535957,
+      "mean_event_pr_auc_on_pos_events": 0.6700116216271286,
+      "mean_event_fp_on_neg_events": 18.666666666666668,
+      "mean_event_reg_mae_min": 24.644063990101102
+    },
+    "test": {
+      "total_events": 15,
+      "positive_events": 6,
+      "mean_event_recall_on_pos_events": 0.3293981481481481,
+      "mean_event_precision_on_pos_events": 0.669109597826765,
+      "mean_event_pr_auc_on_pos_events": 0.639151913347216,
+      "mean_event_fp_on_neg_events": 33.666666666666664,
+      "mean_event_reg_mae_min": 21.804706353197247
+    }
+  }
+}

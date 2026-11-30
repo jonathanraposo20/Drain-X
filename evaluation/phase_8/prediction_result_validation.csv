@@ -1,0 +1,19 @@
+check_id,test_case,expected_result,actual_result,status
+P01,Frozen classifier config,rf_d8_l10,rf_d8_l10,PASS
+P02,Frozen classifier threshold,0.30,0.3,PASS
+P03,Frozen temporal persistence,k=1,1,PASS
+P04,Frozen regressor config,hist_gb_log1p_target,hist_gb_log1p_target,PASS
+P05,Regression clipping bounds,[5.0 120.0] minutes,[5.0 120.0],PASS
+P06,Normal evaluation nodes,[2 9 10 11],(2 9 10 11),PASS
+P07,Advisory-only node,6,(6),PASS
+P08,Boundary TTF = 5.0 min,URGENT,URGENT,PASS
+P09,Boundary TTF = 30.0 min,URGENT,URGENT,PASS
+P10,Boundary TTF = 30.01 min,HIGH,HIGH,PASS
+P11,Boundary TTF = 60.0 min,HIGH,HIGH,PASS
+P12,Boundary TTF = 60.01 min,MODERATE,MODERATE,PASS
+P13,Boundary TTF = 90.0 min,MODERATE,MODERATE,PASS
+P14,Boundary TTF = 90.01 min,LOW,LOW,PASS
+P15,Boundary TTF = 120.0 min,LOW,LOW,PASS
+P16,Below threshold score (< 0.30),NO_VALID_WARNING & ttf=null,NO_VALID_WARNING & ttf=null (S05/S07),PASS
+P17,Already surcharged (wl >= surface),ALREADY_SURCHARGED & ttf=null,ALREADY_SURCHARGED & ttf=null (S16),PASS
+P18,Node 6 advisory status,ADVISORY_ONLY,ADVISORY_ONLY (S05),PASS

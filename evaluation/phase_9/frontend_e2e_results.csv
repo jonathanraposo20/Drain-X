@@ -1,0 +1,12 @@
+test_id,workflow,expected_result,actual_result,status,evidence
+E2E-01,Open DRAIN-X homepage,Homepage loads with ML Model nav visible,Homepage loaded with ML Model button visible,PASS,phase9_e2e_results.json
+E2E-02,Navigate to ML Predictor,Route changes to /ml-predictor,Navigated to http://127.0.0.1:5173/ml-predictor,PASS,phase9_e2e_results.json
+E2E-03_04,Refresh /ml-predictor and confirm render,Page re-renders /ml-predictor cleanly,DRAIN-X ML Flood Predictor visible after reload,PASS,phase9_e2e_results.json
+E2E-05,Load model metadata & disclaimer,Version 1.1.0-phase5.5 & disclaimer shown,1.1.0-phase5.5 and disclaimer visible,PASS,phase9_e2e_results.json
+E2E-06,Select all rainfall presets,Light/Moderate/Heavy populate exact values,"light=1.0795, mod=2.0743, heavy=3.048",PASS,phase9_e2e_results.json
+E2E-07_08,Change target node & enter manual input,Node 9 selected and manual edit retained,Input retained value 2.5 after Manual Input switch,PASS,phase9_e2e_results.json
+E2E-09_10_13,Submit prediction / verify risk band / no duplicate submit,Single POST /api/v1/ml/predict & risk band shown,network_calls=1 and Coarse Risk Band rendered,PASS,phase9_e2e_results.json + ml_predictor_e2e.png
+E2E-11,Verify Node 6 advisory-only warning,Explicit Node 6 warning visible,Node 6 Advisory-Only Warning banner visible,PASS,phase9_e2e_results.json
+E2E-12,Verify invalid input handling,Negative rainfall rejected client-side,Validation alert displayed without API call,PASS,phase9_e2e_results.json
+E2E-14,Verify prediction history & Clear History,2 entries shown then cleared to 0,Session Prediction History (2) -> (0),PASS,phase9_e2e_results.json
+E2E-15_16,Navigate away & return / existing navigation works,SCADA/Playback/GIS/ML navigation works,All views navigated and returned to /ml-predictor,PASS,phase9_e2e_results.json

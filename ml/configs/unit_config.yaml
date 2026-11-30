@@ -1,0 +1,26 @@
+# DRAIN-X Phase 3 — Unit Conversion Configuration
+# Source dataset: UrbanFloodBench Model_01 (US Customary Units)
+# Target convention: SI Units (minutes retained for elapsed time and TTF)
+
+source_units:
+  length: ft
+  area: ft2
+  flow: ft3/s
+  rainfall_depth: in
+  rainfall_step_minutes: 5.0
+  time: min
+
+target_units:
+  length: m
+  area: m2
+  flow: L/s
+  rainfall_depth: mm
+  rainfall_intensity: mm/hr
+  time: min
+
+conversion_factors:
+  FT_TO_M: 0.3048
+  FT2_TO_M2: 0.09290304
+  CFS_TO_LPS: 28.316846592
+  IN_TO_MM: 25.4
+  TIMESTEP_MINUTES: 5.0

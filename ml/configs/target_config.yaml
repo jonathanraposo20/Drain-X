@@ -1,0 +1,19 @@
+# DRAIN-X Phase 3 — Target Generation Configuration
+
+domain: "1D internal drainage manhole surcharge"
+candidate_node_ids: [2, 6, 9, 10, 11]
+
+threshold:
+  column: surface_elevation
+  unit: m
+  crossing_condition: "water_level_m >= surface_elevation_m"
+
+horizon:
+  horizon_minutes: 120.0
+  timestep_minutes: 5.0
+  horizon_steps: 24
+
+censoring_policy:
+  exclude_already_surcharged: true
+  exclude_post_first_crossing: true
+  require_full_horizon_for_negative: true

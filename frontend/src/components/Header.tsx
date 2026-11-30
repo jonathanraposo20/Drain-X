@@ -1,6 +1,13 @@
 import React from 'react';
-import { Activity, Radio, AlertTriangle, ShieldCheck, MapPin, Clock, Building2 } from 'lucide-react';
+import { Activity, Radio, AlertTriangle, ShieldCheck, MapPin, Clock, Building2, FlaskConical } from 'lucide-react';
 import { StreamConnectionStatus } from '../types/contracts';
+
+export type DashboardView =
+  | 'SCADA_TWIN'
+  | 'HISTORICAL_PLAYBACK'
+  | 'GIS_FLOOD_MAP'
+  | 'MUNICIPAL_OPERATIONS'
+  | 'ML_PREDICTOR';
 
 interface HeaderProps {
   mode: 'SIMULATION' | 'HARDWARE';
@@ -8,8 +15,8 @@ interface HeaderProps {
   activeAlertsCount: number;
   onToggleMode: () => void;
   isToggling: boolean;
-  activeView?: 'SCADA_TWIN' | 'HISTORICAL_PLAYBACK' | 'GIS_FLOOD_MAP' | 'MUNICIPAL_OPERATIONS';
-  onChangeView?: (view: 'SCADA_TWIN' | 'HISTORICAL_PLAYBACK' | 'GIS_FLOOD_MAP' | 'MUNICIPAL_OPERATIONS') => void;
+  activeView?: DashboardView;
+  onChangeView?: (view: DashboardView) => void;
   streamStatus?: StreamConnectionStatus;
   dataFreshnessSec?: number | null;
 }
@@ -94,6 +101,17 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Building2 className="w-3.5 h-3.5" />
               <span>MUNICIPAL QUEUE</span>
+            </button>
+            <button
+              onClick={() => onChangeView('ML_PREDICTOR')}
+              className={`px-3 py-1 rounded transition-colors flex items-center gap-1.5 ${
+                activeView === 'ML_PREDICTOR'
+                  ? 'bg-violet-950 text-violet-300 font-bold border border-violet-700 shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <FlaskConical className="w-3.5 h-3.5" />
+              <span>ML Model</span>
             </button>
           </div>
         )}

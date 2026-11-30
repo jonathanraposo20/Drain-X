@@ -1,0 +1,26 @@
+# DRAIN-X Phase 3 — Feature Engineering Configuration
+
+causal_only: true
+timestep_minutes: 5.0
+missing_history_policy: "NaN (preserve rows with insufficient lookback; no future backfill)"
+
+lookback_windows_minutes:
+  water_level_changes: [5, 15, 30]
+  water_level_rate: 15
+  water_level_accel: 15
+  rainfall_accumulations: [15, 30, 60, 120]
+  flow_changes: [15, 30]
+  flow_trends: [15, 30]
+
+identifier_columns:
+  - sample_id
+  - event_id
+  - node_id
+  - timestep_idx
+  - timestamp
+  - elapsed_minutes
+
+target_columns:
+  - will_cross_within_120min
+  - ttf_minutes
+  - censor_status

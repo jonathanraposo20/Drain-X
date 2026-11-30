@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { useAuth } from './AuthContext';
 
 export const LoginPanel: React.FC = () => {
-  const { signIn } = useAuth();
+  const { signIn, isConfigured, configError } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -12,6 +12,10 @@ export const LoginPanel: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isConfigured) {
+      setError(configError ?? 'Supabase authentication is not configured.');
+      return;
+    }
     setError('');
     setLoading(true);
 
@@ -39,6 +43,15 @@ export const LoginPanel: React.FC = () => {
         <p className="text-sm text-slate-400 mb-6">
           Sign in to access municipal operations.
         </p>
+
+        {!isConfigured && (
+          <div
+            role="alert"
+            className="mb-4 rounded-lg border border-amber-700/70 bg-amber-950/50 p-3 text-xs text-amber-200"
+          >
+            {configError ?? 'Supabase authentication is not configured in this environment.'}
+          </div>
+        )}
 
         <label className="block text-sm text-slate-300 mb-2">
           Email

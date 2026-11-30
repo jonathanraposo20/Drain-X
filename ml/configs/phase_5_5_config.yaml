@@ -1,0 +1,37 @@
+# DRAIN-X Phase 5.5 — Targeted Model Refinement & Optimization Configuration
+# Strictly uses train and validation partitions ONLY. Test partition is locked.
+
+model_version: "1.1.0-phase5.5"
+random_seed: 42
+prediction_horizon_minutes: 120.0
+timestep_minutes: 5.0
+ttf_clip_min_minutes: 5.0
+ttf_clip_max_minutes: 120.0
+
+paths:
+  feature_config: "ml/configs/feature_config.yaml"
+  feature_dictionary: "evaluation/phase_3/feature_dictionary.csv"
+  train_classification: "ml/processed/train/classification_dataset.csv"
+  val_classification: "ml/processed/validation/classification_dataset.csv"
+  train_regression: "ml/processed/train/regression_ttf_dataset.csv"
+  val_regression: "ml/processed/validation/regression_ttf_dataset.csv"
+  original_selected_dir: "ml/models/selected"
+  candidates_dir: "ml/models/phase_5_5/candidates"
+  selected_dir: "ml/models/phase_5_5/selected"
+  eval_output_dir: "evaluation/phase_5_5"
+  plots_dir: "evaluation/phase_5_5/plots"
+
+classification:
+  target_column: "will_cross_within_120min"
+  thresholds: [0.05, 0.10, 0.15, 0.20, 0.30, 0.40, 0.50]
+  persistence_steps: [1, 2, 3, 4]
+  calibration_methods: ["uncalibrated", "sigmoid", "isotonic"]
+  calibration_cv_folds: 5
+
+regression:
+  target_column: "ttf_minutes"
+  ttf_ranges:
+    - [5.0, 30.0, "5-30 min"]
+    - [30.0, 60.0, "30-60 min"]
+    - [60.0, 90.0, "60-90 min"]
+    - [90.0, 120.0, "90-120 min"]

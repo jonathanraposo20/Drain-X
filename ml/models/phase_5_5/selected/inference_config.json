@@ -1,0 +1,73 @@
+{
+  "model_version": "1.1.0-phase5.5",
+  "selected_classifier": "rf_d8_l10",
+  "selected_regressor": "hist_gb_log1p_target",
+  "selected_threshold": 0.3,
+  "temporal_persistence": {
+    "min_consecutive": 1,
+    "timestep_minutes": 5.0,
+    "gap_tolerance_minutes": 0.5
+  },
+  "calibration": {
+    "enabled": true,
+    "method": "isotonic",
+    "expose_as_verified_flood_probability": false
+  },
+  "regression_clip_bounds_minutes": [
+    5.0,
+    120.0
+  ],
+  "feature_schema": [
+    "water_level_m",
+    "invert_elevation_m",
+    "surface_elevation_m",
+    "node_depth_m",
+    "freeboard_m",
+    "fill_ratio",
+    "wl_change_5m_m",
+    "wl_change_15m_m",
+    "wl_change_30m_m",
+    "wl_rate_15m_m_per_min",
+    "wl_accel_15m_m_per_min2",
+    "rain_inc_mm",
+    "rain_intensity_mm_hr",
+    "rain_cum_15m_mm",
+    "rain_cum_30m_mm",
+    "rain_cum_60m_mm",
+    "rain_cum_120m_mm",
+    "outgoing_flow_lps",
+    "incoming_flow_lps",
+    "net_inflow_lps",
+    "outgoing_flow_change_15m_lps",
+    "outgoing_flow_change_30m_lps",
+    "outgoing_flow_trend_15m_lps_per_min",
+    "outgoing_flow_trend_30m_lps_per_min",
+    "incoming_flow_change_15m_lps",
+    "incoming_flow_change_30m_lps",
+    "base_area_m2",
+    "node_has_drop_inlet",
+    "is_start_node",
+    "in_pipe_count",
+    "out_pipe_length_m",
+    "out_pipe_diameter_m",
+    "out_pipe_slope",
+    "out_pipe_roughness",
+    "in_pipe_diameter_m",
+    "in_pipe_slope",
+    "coupled_2d_area_m2",
+    "coupled_2d_flow_accum"
+  ],
+  "node_policy": {
+    "eligible_normal": [
+      2,
+      9,
+      10,
+      11
+    ],
+    "advisory_only": [
+      6
+    ]
+  },
+  "frozen_timestamp_utc": "2026-11-27T02:27:46.471510+00:00",
+  "test_partition_used": false
+}

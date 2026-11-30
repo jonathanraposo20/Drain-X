@@ -1,0 +1,54 @@
+# DRAIN-X Phase 4 — Model Training, Comparison & Selection Configuration
+
+model_version: "1.0.0"
+random_seed: 42
+prediction_horizon_minutes: 120.0
+ttf_clip_min_minutes: 5.0
+ttf_clip_max_minutes: 120.0
+
+paths:
+  feature_config: "ml/configs/feature_config.yaml"
+  feature_dictionary: "evaluation/phase_3/feature_dictionary.csv"
+  train_classification: "ml/processed/train/classification_dataset.csv"
+  val_classification: "ml/processed/validation/classification_dataset.csv"
+  test_classification: "ml/processed/test/classification_dataset.csv"
+  train_regression: "ml/processed/train/regression_ttf_dataset.csv"
+  val_regression: "ml/processed/validation/regression_ttf_dataset.csv"
+  test_regression: "ml/processed/test/regression_ttf_dataset.csv"
+  candidate_models_dir: "ml/models/candidate"
+  selected_models_dir: "ml/models/selected"
+  eval_output_dir: "evaluation/phase_4"
+  plots_dir: "evaluation/phase_4/plots"
+
+classification:
+  target_column: "will_cross_within_120min"
+  primary_selection_metric: "pr_auc"
+  thresholds_grid: [0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.60, 0.70, 0.80, 0.90]
+  hyperparameter_grids:
+    logistic_regression:
+      C: [0.01, 0.1, 1.0, 10.0]
+    random_forest:
+      n_estimators: [150, 300]
+      max_depth: [10, 16, null]
+      min_samples_leaf: [2, 5]
+    hist_gradient_boosting:
+      learning_rate: [0.03, 0.08]
+      max_leaf_nodes: [31, 63]
+      min_samples_leaf: [20, 50]
+      l2_regularization: [0.0, 1.0]
+
+regression:
+  target_column: "ttf_minutes"
+  primary_selection_metric: "mae_minutes"
+  hyperparameter_grids:
+    ridge:
+      alpha: [0.1, 1.0, 10.0, 100.0]
+    random_forest:
+      n_estimators: [150, 300]
+      max_depth: [10, 16, null]
+      min_samples_leaf: [2, 5]
+    hist_gradient_boosting:
+      learning_rate: [0.03, 0.08]
+      max_leaf_nodes: [15, 31]
+      min_samples_leaf: [10, 25]
+      l2_regularization: [0.0, 1.0]
