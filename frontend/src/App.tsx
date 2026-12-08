@@ -27,6 +27,7 @@ import { LoginPanel } from './auth/LoginPanel';
 
 export const App: React.FC = () => {
   const { session, user, role, loading, signOut } = useAuth();
+  const canOperate = Boolean(session && (role === 'municipality' || role === 'admin'));
   const [simState, setSimState] = useState<SimulationStateResponse | null>(null);
   const [readings, setReadings] = useState<Record<string, SensorReadingContract>>({});
   const [alerts, setAlerts] = useState<AlertContract[]>([]);
@@ -69,7 +70,7 @@ export const App: React.FC = () => {
   const fetchSimulationAndAlerts = useCallback(async () => {
     try {
       const [simRes, alertsRes] = await Promise.all([
-        apiClient.getSimulationState(),
+        apiClient.getPublicSimulationState(),
         apiClient.getAlerts(true),
       ]);
       setSimState(simRes);
@@ -181,7 +182,7 @@ export const App: React.FC = () => {
   }, [lastEventTime]);
 
   const handleToggleMode = async () => {
-    if (!simState?.system) return;
+    if (!canOperate || !simState?.system) return;
     setIsTogglingMode(true);
     try {
       const nextMode = simState.system.mode === 'SIMULATION' ? 'HARDWARE' : 'SIMULATION';
@@ -195,6 +196,7 @@ export const App: React.FC = () => {
   };
 
   const handleResolveAlert = async (alertId: string) => {
+    if (!canOperate) return;
     setResolvingAlertId(alertId);
     try {
       await apiClient.resolveAlert(alertId);
@@ -220,6 +222,7 @@ export const App: React.FC = () => {
     <div className="min-h-screen bg-[#080c16] text-slate-100 flex flex-col font-sans bg-scada-grid">
       <Header
         mode={simState?.system.mode || 'SIMULATION'}
+        canOperate={canOperate}
         operationalState={simState?.system.operational_state || 'MONITORING'}
         activeAlertsCount={alerts.length}
         onToggleMode={handleToggleMode}
@@ -316,11 +319,17 @@ export const App: React.FC = () => {
             )}
 
             {/* Operator Console: Scenario Simulation & Overrides */}
-            <ScenarioControls
-              isRunning={simState?.is_running || false}
-              activeScenario={simState?.active_scenario || null}
-              onStateChanged={fetchData}
-            />
+            {canOperate ? (
+              <ScenarioControls
+                isRunning={simState?.is_running || false}
+                activeScenario={simState?.active_scenario || null}
+                onStateChanged={fetchData}
+              />
+            ) : (
+              <div className="mb-6 rounded border border-slate-800 bg-slate-900/70 p-4 text-xs font-mono text-slate-400">
+                PUBLIC READ-ONLY VIEW // Sign in with a municipal or admin account to access scenario controls and actuator overrides.
+              </div>
+            )}
 
             {/* Comparative Benchmarking Panel */}
             <BenchmarkingPanel benchmark={simState?.benchmark || null} />
@@ -341,12 +350,13 @@ export const App: React.FC = () => {
                   alerts={alerts}
                   onResolve={handleResolveAlert}
                   isResolving={resolvingAlertId}
+                  canResolve={canOperate}
                 />
               </div>
             </div>
 
             {/* Protocol Ingestion Testbed */}
-            <TelemetrySimulator onReadingIngested={fetchData} />
+            {canOperate && <TelemetrySimulator onReadingIngested={fetchData} />}
           </>
         )}
       </main>
