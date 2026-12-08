@@ -18,6 +18,24 @@ SIMULATION_ENDPOINTS = [
 ]
 
 
+def test_public_simulation_state_is_read_only_and_available_without_auth(client: TestClient, monkeypatch):
+    monkeypatch.setattr(settings, "SUPABASE_AUTH_ENABLED", True)
+    monkeypatch.setattr(settings, "SUPABASE_JWT_SECRET", TEST_JWT_SECRET)
+    monkeypatch.setattr(settings, "SUPABASE_URL", TEST_SUPABASE_URL)
+
+    response = client.get("/api/v1/simulation/public-state")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    assert "system" in data
+    assert "mechanism" in data
+    assert "active_faults" not in data
+
+    # The full operator endpoint remains protected.
+    protected_response = client.get("/api/v1/simulation/state")
+    assert protected_response.status_code == 401
+
+
 def test_simulation_state_endpoint(municipal_client: TestClient):
     resp = municipal_client.get("/api/v1/simulation/state")
     assert resp.status_code == 200
