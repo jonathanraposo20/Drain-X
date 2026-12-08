@@ -6,12 +6,14 @@ interface AlertsPanelProps {
   alerts: AlertContract[];
   onResolve: (alertId: string) => void;
   isResolving: string | null;
+  canResolve: boolean;
 }
 
 export const AlertsPanel: React.FC<AlertsPanelProps> = ({
   alerts,
   onResolve,
   isResolving,
+  canResolve,
 }) => {
   return (
     <div className="bg-slate-900 rounded border border-slate-800 shadow-xl overflow-hidden mb-6">
@@ -77,13 +79,15 @@ export const AlertsPanel: React.FC<AlertsPanelProps> = ({
                 </div>
               </div>
 
-              <button
-                onClick={() => onResolve(alert.alert_id)}
-                disabled={isResolving === alert.alert_id}
-                className="text-[11px] font-mono font-bold text-emerald-400 hover:text-emerald-300 bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-800/80 px-2.5 py-1 rounded transition whitespace-nowrap"
-              >
-                {isResolving === alert.alert_id ? 'ACK...' : 'ACK & CLEAR'}
-              </button>
+              {canResolve && (
+                <button
+                  onClick={() => onResolve(alert.alert_id)}
+                  disabled={isResolving === alert.alert_id}
+                  className="text-[11px] font-mono font-bold text-emerald-400 hover:text-emerald-300 bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-800/80 px-2.5 py-1 rounded transition whitespace-nowrap"
+                >
+                  {isResolving === alert.alert_id ? 'ACK...' : 'ACK & CLEAR'}
+                </button>
+              )}
             </div>
           ))}
         </div>
