@@ -14,6 +14,7 @@ interface HeaderProps {
   operationalState: string;
   activeAlertsCount: number;
   onToggleMode: () => void;
+  canOperate?: boolean;
   isToggling: boolean;
   activeView?: DashboardView;
   onChangeView?: (view: DashboardView) => void;
@@ -26,6 +27,7 @@ export const Header: React.FC<HeaderProps> = ({
   operationalState,
   activeAlertsCount,
   onToggleMode,
+  canOperate = false,
   isToggling,
   activeView = 'SCADA_TWIN',
   onChangeView,
@@ -195,23 +197,29 @@ export const Header: React.FC<HeaderProps> = ({
             )}
           </div>
 
-          {/* Mode Switcher Button */}
-          <button
-            onClick={onToggleMode}
-            disabled={isToggling}
-            className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs font-mono font-semibold transition-all border ${
-              mode === 'SIMULATION'
-                ? 'bg-amber-950/40 border-amber-800/70 text-amber-300 hover:bg-amber-900/50'
-                : 'bg-cyan-950/40 border-cyan-800/70 text-cyan-300 hover:bg-cyan-900/50'
-            }`}
-            title="Toggle between Software Simulation and Physical Hardware Telemetry modes"
-          >
-            <Radio className="w-3.5 h-3.5" />
-            <span>MODE: {mode}</span>
-            <span className="text-[10px] text-slate-500 font-normal">
-              {isToggling ? '...' : '[TOGGLE]'}
+          {/* Mode changes are restricted to authenticated municipal operators. */}
+          {canOperate ? (
+            <button
+              onClick={onToggleMode}
+              disabled={isToggling}
+              className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs font-mono font-semibold transition-all border ${
+                mode === 'SIMULATION'
+                  ? 'bg-amber-950/40 border-amber-800/70 text-amber-300 hover:bg-amber-900/50'
+                  : 'bg-cyan-950/40 border-cyan-800/70 text-cyan-300 hover:bg-cyan-900/50'
+              }`}
+              title="Toggle between Software Simulation and Physical Hardware Telemetry modes"
+            >
+              <Radio className="w-3.5 h-3.5" />
+              <span>MODE: {mode}</span>
+              <span className="text-[10px] text-slate-500 font-normal">
+                {isToggling ? '...' : '[TOGGLE]'}
+              </span>
+            </button>
+          ) : (
+            <span className="px-2.5 py-1 rounded border border-slate-700 bg-slate-800/70 text-slate-400">
+              PUBLIC READ-ONLY
             </span>
-          </button>
+          )}
         </div>
       </div>
     </header>
