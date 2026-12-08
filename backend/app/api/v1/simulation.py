@@ -13,6 +13,13 @@ router = APIRouter(
     dependencies=[Depends(require_roles(["municipality", "admin", "service_role"]))],
 )
 
+# Public router exposes a strictly read-only monitoring snapshot. All mutations
+# remain on the authenticated router above.
+public_router = APIRouter(
+    prefix="/simulation",
+    tags=["Public Simulation Monitoring"],
+)
+
 
 class StartScenarioPayload(BaseModel):
     scenario: ScenarioType
@@ -24,21 +31,10 @@ class InjectFaultPayload(BaseModel):
     sensor_id: Optional[str] = "US_UPSTREAM_01"
 
 
-@router.get("/state", summary="Get comprehensive live simulation and digital twin state")
-async def get_simulation_state():
-    """
-    Returns the real-time simulation snapshot:
-    - Active scenario name and elapsed simulation time
-    - Mechanism kinematics (tray height, backup net angle, cycle count)
-    - Hydraulic levels (h1, h2, Qin, Qout)
-    - Blockage diagnosis & TTC prediction
-    - Benchmark performance comparison metrics
-    """
+def _build_simulation_snapshot(include_internal_faults: bool = True):
+    """Build a monitoring snapshot; internal fault details are operator-only."""
     system_status = state_store.get_system_status()
-    benchmark = state_store.get_benchmark_results()
-    active_faults = state_store.get_active_faults()
-
-    return {
+    snapshot = {
         "status": "success",
         "is_running": scenario_runner.is_running,
         "active_scenario": scenario_runner.current_scenario.value if scenario_runner.current_scenario else None,
@@ -47,9 +43,28 @@ async def get_simulation_state():
         "mechanism": system_status.mechanism,
         "blockage": system_status.active_blockage,
         "prediction": system_status.active_prediction,
-        "benchmark": benchmark,
-        "active_faults": active_faults,
+        "benchmark": state_store.get_benchmark_results(),
     }
+    if include_internal_faults:
+        snapshot["active_faults"] = state_store.get_active_faults()
+    return snapshot
+
+
+@router.get("/state", summary="Get comprehensive live simulation and digital twin state")
+async def get_simulation_state():
+    """
+    Returns the full simulation snapshot for authenticated municipal operators.
+    """
+    return _build_simulation_snapshot(include_internal_faults=True)
+
+
+@public_router.get("/public-state", summary="Get public read-only digital twin monitoring snapshot")
+async def get_public_simulation_state():
+    """
+    Public, read-only view of operational status and predictive monitoring.
+    Does not expose the internal active-fault collection and has no mutation methods.
+    """
+    return _build_simulation_snapshot(include_internal_faults=False)
 
 
 @router.post("/start", summary="Start a simulation scenario")
