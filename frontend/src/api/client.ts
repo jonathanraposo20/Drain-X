@@ -147,7 +147,7 @@ export interface SimulationStateResponse {
   blockage: BlockageEventContract | null;
   prediction: PredictionContract | null;
   benchmark: BenchmarkMetricsContract | null;
-  active_faults: FaultEventContract[];
+  active_faults?: FaultEventContract[];
 }
 
 export const apiClient = {
@@ -197,7 +197,12 @@ export const apiClient = {
     });
   },
 
-  // Simulation & Digital Twin APIs
+  // Public read-only monitoring snapshot (no login required).
+  async getPublicSimulationState(): Promise<SimulationStateResponse> {
+    return request<SimulationStateResponse>('/simulation/public-state');
+  },
+
+  // Full operator-only simulation state.
   async getSimulationState(): Promise<SimulationStateResponse> {
     return request<SimulationStateResponse>('/simulation/state');
   },
