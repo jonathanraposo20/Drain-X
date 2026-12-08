@@ -14,7 +14,7 @@ interface HeaderProps {
   operationalState: string;
   activeAlertsCount: number;
   onToggleMode: () => void;
-  canOperate: boolean;
+  canOperate?: boolean;
   isToggling: boolean;
   activeView?: DashboardView;
   onChangeView?: (view: DashboardView) => void;
@@ -27,7 +27,7 @@ export const Header: React.FC<HeaderProps> = ({
   operationalState,
   activeAlertsCount,
   onToggleMode,
-  canOperate,
+  canOperate = false,
   isToggling,
   activeView = 'SCADA_TWIN',
   onChangeView,
