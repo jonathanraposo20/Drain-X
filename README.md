@@ -51,7 +51,7 @@ DRAIN-X transforms urban drainage into a proactive, intelligent, closed-loop cyb
 
 ## 📍 Current Development Status
 
-The current repository checkpoint includes the backend incident-security and municipal-operations expansion, a React municipal operations dashboard, Supabase-backed incident persistence, and role-aware operational APIs. Phase 4 is administratively closed with accepted production-verification deferrals; Phase 5 Flutter delivery is active. Deferred live checks remain documented and are not represented as passed.
+The repository includes the FastAPI backend, React/Vite SCADA dashboard, Supabase-backed persistence and authentication, municipal incident workflows, Flutter mobile application, and an experimental ML flood-prediction module. The public monitoring dashboard and authenticated municipal-operations boundary are deployed to production. Phase 5 Flutter delivery and physical edge integration remain active; deployment readiness does not imply field validation.
 
 | Component / Layer | Status | Implementation Details |
 | :--- | :--- | :--- |
@@ -63,8 +63,11 @@ The current repository checkpoint includes the backend incident-security and mun
 | **Municipal Operations Dashboard** | **Implemented** | KPI cards, incident queue, filtering, pagination, incident inspection, triage actions, field-team assignment, and audit-history views. |
 | **Durable Incident Auditing** | **Implemented; Production RPC Path Configured** | Append-only local JSONL fallback, Supabase persistence integration, and transactional incident/audit RPCs. Production RPC execution is restricted to the backend service role. |
 | **GIS Tile Layer** | **Implemented** | OpenStreetMap Standard is the default key-free basemap; CARTO Dark remains an optional selectable layer. |
-| **Flutter Mobile Application** | **Active — Phase 5** | Existing citizen, municipality, and worker Flutter workflows are being audited and completed against the FastAPI contract. Auth refresh/session persistence and end-to-end verification remain work items. |
-| **Physical Prototype** | **Mechanical Preparation Complete; Electronics Integration Pending** | Chassis assembly, component placement, and mounting-hole preparation are complete. Sensors, ESP32, and actuator are not yet fully mounted, wired, and integrated with the backend. |
+| **Flutter Mobile Application** | **Active — Phase 5** | Citizen, municipality, and worker Flutter workflows; session persistence and API integration are implemented, with end-to-end workflow verification still ongoing. |
+| **Public Monitoring Dashboard** | **Deployed** | Unauthenticated users can view a restricted, read-only SCADA monitoring snapshot. Internal fault details and operator controls are not exposed through the public snapshot. |
+| **Municipal Operations** | **Authentication Required** | Scenario controls, mode changes, fault injection, telemetry test ingestion, alert acknowledgement, and protected operational state remain behind role-based authorization. |
+| **ML Flood Predictor** | **Experimental** | Phase 5.5 classifier/regressor and prediction API are integrated. Evaluation is based on a synthetic drainage-network dataset and is not validated for operational flood warnings. |
+| **Physical Prototype** | **Prototype Demonstrated; Full Integration Pending** | The demonstration model includes a working diversion-gate mechanism and ultrasonic level sensing. Full ESP32 telemetry integration, flow-sensor calibration, and field validation remain pending. |
 
 ## 🏗 System Architecture
 
@@ -233,6 +236,8 @@ DRAIN-X establishes an unambiguous telemetry source and connection status abstra
 
 ## 🔒 Security Architecture & Governance
 
+- **Public Dashboard Boundary:** `GET /api/v1/simulation/public-state` exposes a deliberately limited read-only monitoring snapshot for unauthenticated dashboard visitors. It omits internal active-fault details and does not grant operational access.
+- **Protected Operations:** The full `/api/v1/simulation/state` endpoint and municipal controls remain authenticated and role-restricted. Frontend controls are hidden from users without municipal/admin permissions, while backend authorization remains authoritative.
 - **Edge Device Authentication:** Telemetry ingestion requires X-Device-Key header authentication, strictly enforced (fail-closed) in production environments.
 - **Cryptographic JWT Verification:**
   - Modern Supabase Auth asymmetric tokens verified using ECDSA P-256 (ES256) against the trusted Supabase JWKS endpoint.
@@ -270,7 +275,8 @@ All backend API endpoints are versioned under prefix `/api/v1`:
 - `POST /api/v1/status/state`: Set operational state (`STANDBY`, `MONITORING`, `FAULT`, etc.).
 
 ### 3. Simulation & Digital Twin Domain
-- `GET /api/v1/simulation/state`: Live simulation snapshot, mechanism kinematics, and benchmark metrics.
+- `GET /api/v1/simulation/public-state`: Public, read-only monitoring snapshot for the dashboard. Does not expose internal `active_faults` or operator controls; no bearer token is required.
+- `GET /api/v1/simulation/state`: Protected operational simulation snapshot, mechanism kinematics, and benchmark metrics. Requires an authorized municipal/admin/service role.
 - `POST /api/v1/simulation/start`: Start deterministic scenario (`GRADUAL_DEBRIS`, `SUDDEN_BLOCKAGE`, etc.).
 - `POST /api/v1/simulation/stop`: Stop current scenario.
 - `POST /api/v1/simulation/step`: Step simulation by $\Delta t$ seconds.
@@ -389,7 +395,7 @@ DRAIN-X includes automated tests across the backend, web frontend, and Flutter a
 
 ## ☁️ Deployment Architecture
 
-DRAIN-X is configured for staging hosting across independent cloud tiers:
+DRAIN-X is deployed across independent cloud tiers. The production deployments currently track the `main` branch; Render backend deployment is manually triggered (automatic deploys are disabled).
 
 ```
 [ ESP32 Microcontroller ] ---> [ Render Web Service ] ---> [ Supabase Cloud ]
@@ -400,10 +406,14 @@ DRAIN-X is configured for staging hosting across independent cloud tiers:
                                 (React + Vite SPA)
 ```
 
-### Hosting Environments:
-- **Backend ASGI:** Deployed on Render (`https://drainx-backend.onrender.com`). Packaged via `backend/Dockerfile` with non-root security user and dynamic `$PORT` binding.
-- **Frontend SPA:** Deployed on Vercel (`https://drain-x.vercel.app`). Configured via `frontend/vercel.json` with SPA route rewrites and security headers.
-- **Database & Auth:** Supabase Cloud PostgreSQL with connection pooling and automated RLS enforcement.
+### Production Links & Hosting:
+- **DRAIN-X Dashboard:** [https://drain-x.vercel.app](https://drain-x.vercel.app) — React/Vite public read-only monitoring view with authenticated municipal operations.
+- **Flutter Web Application:** [https://drain-x-flutter.vercel.app](https://drain-x-flutter.vercel.app) — Flutter web deployment.
+- **Backend API:** [https://drainx-backend.onrender.com](https://drainx-backend.onrender.com) — FastAPI service, packaged via `backend/Dockerfile` with a non-root security user and dynamic `$PORT` binding.
+- **API Documentation:** [https://drainx-backend.onrender.com/docs](https://drainx-backend.onrender.com/docs) — interactive OpenAPI documentation (when enabled by the deployment configuration).
+- **Liveness Probe:** [https://drainx-backend.onrender.com/api/v1/health/liveness](https://drainx-backend.onrender.com/api/v1/health/liveness).
+- **Public Monitoring Snapshot:** [https://drainx-backend.onrender.com/api/v1/simulation/public-state](https://drainx-backend.onrender.com/api/v1/simulation/public-state).
+- **Database & Auth:** Supabase Cloud PostgreSQL with connection pooling and Row Level Security (RLS).
 
 ---
 
@@ -423,6 +433,8 @@ The physical prototype is being prepared as a controlled drainage-channel demons
 ```text
 [ IMPLEMENTED ] ==============================> Core backend, telemetry, digital twin, and operational modes
 [ IMPLEMENTED ] ==============================> Incident privacy, municipal triage, audit workflows, and role-aware dashboards
+[ DEPLOYED ] ================================> Public read-only SCADA monitoring with protected municipal operations
+[ EXPERIMENTAL ] ============================> ML flood prediction using synthetic-network evaluation data
 [ ACTIVE — PHASE 5 ] ========================> Flutter citizen, municipality, and worker application workflows
 [ NEXT ] ======================================> Complete mobile workflow verification and refine API integration
 [ NEXT ] ======================================> Mount, wire, calibrate, and integrate ESP32 sensors and diversion actuator
@@ -438,7 +450,9 @@ The physical prototype is being prepared as a controlled drainage-channel demons
 
 ## ⚠️ Project Limitations
 
-1. **No Field Validation:** DRAIN-X is a laboratory prototype and digital twin simulation platform; it has not been deployed or certified in live municipal storm sewers.
+1. **Experimental ML Scope:** The integrated flood predictor has been evaluated on a synthetic drainage-network dataset only. Its reported metrics should not be interpreted as field performance, and its output must not be used as a real-world public warning or autonomous control signal.
+2. **Public Dashboard Scope:** The unauthenticated dashboard is intentionally read-only and displays a limited monitoring snapshot; operational controls and sensitive data require an authorized municipal session.
+3. **No Field Validation:** DRAIN-X is a laboratory prototype and digital twin simulation platform; it has not been deployed or certified in live municipal storm sewers.
 2. **Uncalibrated Sensor Metrics:** Physical sensor readings in bench testing do not represent calibrated open-channel flow coefficients.
 3. **Open-Loop Actuator Command:** Without a dedicated rotary encoder or potentiometer on the diversion door, servo PWM commands represent commanded intent, not measured mechanical position.
 4. **Hydraulic Simplifications:** The mathematical hydraulic model assumes 1D steady/gradually varied open-channel flow and does not compute full 3D hydrodynamic turbulence.
